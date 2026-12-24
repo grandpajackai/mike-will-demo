@@ -1,0 +1,445 @@
+{
+  "project": "@ 874: The EarDrummers Headquarters",
+  "artist": "Mike WiLL Made-It × EarDrummers Entertainment",
+  "location": "The Wxllxm Culture Center — 874 Joseph E. Lowery Blvd NW, Atlanta, GA",
+  "generatedAt": "2026-12-24",
+  "qualityStandards": {
+    "visualStyle": "35mm photoreal cinema, Atlanta Westside dusk/night, tungsten amber + R3SET crimson + plaque gold + Made-It Pro heritage green",
+    "forwardOnlyLoops": true,
+    "pingPongReverseLoops": false,
+    "loopSeamMethod": "ffmpeg 0.8s forward-only xfade crossfade (frame 0 == final frame)",
+    "videoEncoding": "H.264 High@L4.1, yuv420p, 24fps, -movflags +faststart, silent (-an)",
+    "allAssetsVisuallyInspected": true
+  },
+  "images": [
+    {
+      "id": "exterior-874-desktop",
+      "file": "assets/images/exterior-874-desktop.png",
+      "aspectRatio": "16:9",
+      "width": 1280,
+      "height": 720,
+      "bytes": 1323670,
+      "viewport": "desktop",
+      "sceneRole": "arrival_exterior_closed",
+      "signageVerified": [
+        "THE WXLLXM",
+        "EARDRUMMERS",
+        "874"
+      ]
+    },
+    {
+      "id": "exterior-874-open-desktop",
+      "file": "assets/images/exterior-874-open-desktop.png",
+      "aspectRatio": "16:9",
+      "width": 1280,
+      "height": 720,
+      "bytes": 1455787,
+      "viewport": "desktop",
+      "sceneRole": "arrival_exterior_open",
+      "signageVerified": [
+        "THE WXLLXM",
+        "EARDRUMMERS",
+        "874"
+      ]
+    },
+    {
+      "id": "atrium-hub-desktop",
+      "file": "assets/images/atrium-hub-desktop.png",
+      "aspectRatio": "16:9",
+      "width": 1280,
+      "height": 720,
+      "bytes": 1516281,
+      "viewport": "desktop",
+      "sceneRole": "hub_atrium",
+      "signageVerified": [
+        "THE BOARD / CONTROL ROOM A / ON AIR",
+        "THE VAULT / EARDRUMMERS ARCHIVE",
+        "THE PRO SHOP / MADE-IT PRO"
+      ]
+    },
+    {
+      "id": "room-board-desktop",
+      "file": "assets/images/room-board-desktop.png",
+      "aspectRatio": "16:9",
+      "width": 1280,
+      "height": 720,
+      "bytes": 1370860,
+      "viewport": "desktop",
+      "sceneRole": "room_board",
+      "interactiveZones": {
+        "consoleFaderBank": {
+          "x": 16,
+          "y": 50,
+          "width": 68,
+          "height": 24
+        },
+        "vuMeterBridge": {
+          "x": 24,
+          "y": 51,
+          "width": 53,
+          "height": 7
+        },
+        "plaqueWallRight": {
+          "x": 80,
+          "y": 5,
+          "width": 20,
+          "height": 55
+        }
+      }
+    },
+    {
+      "id": "room-vault-desktop",
+      "file": "assets/images/room-vault-desktop.png",
+      "aspectRatio": "16:9",
+      "width": 1280,
+      "height": 720,
+      "bytes": 1374277,
+      "viewport": "desktop",
+      "sceneRole": "room_vault",
+      "signageVerified": [
+        "2018"
+      ],
+      "interactiveZones": {
+        "pedestalDrive2018": {
+          "x": 43,
+          "y": 45,
+          "width": 14,
+          "height": 10
+        },
+        "leftArchiveShelves": {
+          "x": 0,
+          "y": 10,
+          "width": 29,
+          "height": 72
+        },
+        "rightArchiveShelves": {
+          "x": 71,
+          "y": 10,
+          "width": 29,
+          "height": 72
+        }
+      }
+    },
+    {
+      "id": "room-proshop-desktop",
+      "file": "assets/images/room-proshop-desktop.png",
+      "aspectRatio": "16:9",
+      "width": 1280,
+      "height": 720,
+      "bytes": 1378917,
+      "viewport": "desktop",
+      "sceneRole": "room_proshop",
+      "signageVerified": [
+        "MADE-IT PRO"
+      ],
+      "interactiveZones": {
+        "apparelRailsLeft": {
+          "x": 3,
+          "y": 38,
+          "width": 34,
+          "height": 28
+        },
+        "glassDisplayCounterRight": {
+          "x": 65,
+          "y": 53,
+          "width": 32,
+          "height": 34
+        },
+        "puttingGreenCenter": {
+          "x": 33,
+          "y": 59,
+          "width": 34,
+          "height": 41
+        }
+      }
+    },
+    {
+      "id": "exterior-874-mobile",
+      "file": "assets/images/exterior-874-mobile.png",
+      "aspectRatio": "9:16",
+      "width": 720,
+      "height": 1280,
+      "bytes": 1182350,
+      "viewport": "mobile",
+      "sceneRole": "arrival_exterior_closed",
+      "signageVerified": [
+        "THE WXLLXM",
+        "EARDRUMMERS",
+        "874"
+      ]
+    },
+    {
+      "id": "exterior-874-open-mobile",
+      "file": "assets/images/exterior-874-open-mobile.png",
+      "aspectRatio": "9:16",
+      "width": 720,
+      "height": 1280,
+      "bytes": 1366386,
+      "viewport": "mobile",
+      "sceneRole": "arrival_exterior_open",
+      "signageVerified": [
+        "THE WXLLXM",
+        "EARDRUMMERS",
+        "874"
+      ]
+    },
+    {
+      "id": "atrium-hub-mobile",
+      "file": "assets/images/atrium-hub-mobile.png",
+      "aspectRatio": "9:16",
+      "width": 720,
+      "height": 1280,
+      "bytes": 1287524,
+      "viewport": "mobile",
+      "sceneRole": "hub_atrium",
+      "signageVerified": [
+        "THE BOARD / CONTROL ROOM A / ON AIR",
+        "THE VAULT / EARDRUMMERS ARCHIVE",
+        "THE PRO SHOP / MADE-IT PRO"
+      ]
+    },
+    {
+      "id": "room-board-mobile",
+      "file": "assets/images/room-board-mobile.png",
+      "aspectRatio": "9:16",
+      "width": 720,
+      "height": 1280,
+      "bytes": 1390681,
+      "viewport": "mobile",
+      "sceneRole": "room_board"
+    },
+    {
+      "id": "room-vault-mobile",
+      "file": "assets/images/room-vault-mobile.png",
+      "aspectRatio": "9:16",
+      "width": 720,
+      "height": 1280,
+      "bytes": 1210347,
+      "viewport": "mobile",
+      "sceneRole": "room_vault",
+      "signageVerified": [
+        "2018"
+      ]
+    },
+    {
+      "id": "room-proshop-mobile",
+      "file": "assets/images/room-proshop-mobile.png",
+      "aspectRatio": "9:16",
+      "width": 720,
+      "height": 1280,
+      "bytes": 1197272,
+      "viewport": "mobile",
+      "sceneRole": "room_proshop",
+      "signageVerified": [
+        "MADE-IT PRO"
+      ]
+    }
+  ],
+  "videos": [
+    {
+      "id": "arrival-walkin-desktop",
+      "file": "assets/video/arrival-walkin-desktop.mp4",
+      "aspectRatio": "16:9",
+      "width": 1280,
+      "height": 720,
+      "durationSec": 6.04,
+      "bytes": 1676809,
+      "sceneRole": "transition_arrival_to_atrium",
+      "fromPlate": "exterior-874-desktop",
+      "midKeyframe": "exterior-874-open-desktop",
+      "toPlate": "atrium-hub-desktop",
+      "loop": false
+    },
+    {
+      "id": "enter-board-desktop",
+      "file": "assets/video/enter-board-desktop.mp4",
+      "aspectRatio": "16:9",
+      "width": 1280,
+      "height": 720,
+      "durationSec": 5.04,
+      "bytes": 1648524,
+      "sceneRole": "transition_atrium_to_board",
+      "fromPlate": "atrium-hub-desktop",
+      "toPlate": "room-board-desktop",
+      "loop": false
+    },
+    {
+      "id": "enter-vault-desktop",
+      "file": "assets/video/enter-vault-desktop.mp4",
+      "aspectRatio": "16:9",
+      "width": 1280,
+      "height": 720,
+      "durationSec": 5.04,
+      "bytes": 1390272,
+      "sceneRole": "transition_atrium_to_vault",
+      "fromPlate": "atrium-hub-desktop",
+      "toPlate": "room-vault-desktop",
+      "loop": false
+    },
+    {
+      "id": "enter-proshop-desktop",
+      "file": "assets/video/enter-proshop-desktop.mp4",
+      "aspectRatio": "16:9",
+      "width": 1280,
+      "height": 720,
+      "durationSec": 5.04,
+      "bytes": 1697603,
+      "sceneRole": "transition_atrium_to_proshop",
+      "fromPlate": "atrium-hub-desktop",
+      "toPlate": "room-proshop-desktop",
+      "loop": false
+    },
+    {
+      "id": "atrium-idle-desktop",
+      "file": "assets/video/atrium-idle-desktop.mp4",
+      "aspectRatio": "16:9",
+      "width": 1280,
+      "height": 720,
+      "durationSec": 5.29,
+      "bytes": 939737,
+      "sceneRole": "ambient_idle_atrium",
+      "basePlate": "atrium-hub-desktop",
+      "loop": true,
+      "loopType": "forward_only_xfade_0.8s"
+    },
+    {
+      "id": "board-idle-desktop",
+      "file": "assets/video/board-idle-desktop.mp4",
+      "aspectRatio": "16:9",
+      "width": 1280,
+      "height": 720,
+      "durationSec": 5.29,
+      "bytes": 1300057,
+      "sceneRole": "ambient_idle_board",
+      "basePlate": "room-board-desktop",
+      "loop": true,
+      "loopType": "forward_only_xfade_0.8s"
+    },
+    {
+      "id": "vault-idle-desktop",
+      "file": "assets/video/vault-idle-desktop.mp4",
+      "aspectRatio": "16:9",
+      "width": 1280,
+      "height": 720,
+      "durationSec": 5.29,
+      "bytes": 652036,
+      "sceneRole": "ambient_idle_vault",
+      "basePlate": "room-vault-desktop",
+      "loop": true,
+      "loopType": "forward_only_xfade_0.8s"
+    },
+    {
+      "id": "proshop-idle-desktop",
+      "file": "assets/video/proshop-idle-desktop.mp4",
+      "aspectRatio": "16:9",
+      "width": 1280,
+      "height": 720,
+      "durationSec": 5.29,
+      "bytes": 1087510,
+      "sceneRole": "ambient_idle_proshop",
+      "basePlate": "room-proshop-desktop",
+      "loop": true,
+      "loopType": "forward_only_xfade_0.8s"
+    }
+  ],
+  "hotspots": {
+    "exteriorArrival": {
+      "desktop": {
+        "enter874": {
+          "label": "Enter @ 874",
+          "targetScene": "atrium",
+          "x": 43,
+          "y": 28,
+          "width": 33,
+          "height": 51,
+          "centerX": 59.5,
+          "centerY": 53.5
+        }
+      },
+      "mobile": {
+        "enter874": {
+          "label": "Enter @ 874",
+          "targetScene": "atrium",
+          "x": 29,
+          "y": 45,
+          "width": 56,
+          "height": 32,
+          "centerX": 57,
+          "centerY": 61
+        }
+      }
+    },
+    "atriumHub": {
+      "desktop": {
+        "board": {
+          "label": "THE BOARD · Control Room A",
+          "targetScene": "board",
+          "transitionVideo": "enter-board-desktop",
+          "x": 7,
+          "y": 26,
+          "width": 23,
+          "height": 43,
+          "centerX": 18.5,
+          "centerY": 47.5
+        },
+        "vault": {
+          "label": "THE VAULT · EarDrummers Archive",
+          "targetScene": "vault",
+          "transitionVideo": "enter-vault-desktop",
+          "x": 37,
+          "y": 25,
+          "width": 26,
+          "height": 44,
+          "centerX": 50,
+          "centerY": 47
+        },
+        "proshop": {
+          "label": "THE PRO SHOP · Made-It Pro",
+          "targetScene": "proshop",
+          "transitionVideo": "enter-proshop-desktop",
+          "x": 70,
+          "y": 26,
+          "width": 23,
+          "height": 43,
+          "centerX": 81.5,
+          "centerY": 47.5
+        }
+      },
+      "mobile": {
+        "board": {
+          "label": "THE BOARD · Control Room A",
+          "targetScene": "board",
+          "transitionVideo": "enter-board-desktop",
+          "x": 3,
+          "y": 39,
+          "width": 26,
+          "height": 18,
+          "centerX": 16,
+          "centerY": 48
+        },
+        "vault": {
+          "label": "THE VAULT · EarDrummers Archive",
+          "targetScene": "vault",
+          "transitionVideo": "enter-vault-desktop",
+          "x": 35,
+          "y": 38,
+          "width": 30,
+          "height": 19,
+          "centerX": 50,
+          "centerY": 47.5
+        },
+        "proshop": {
+          "label": "THE PRO SHOP · Made-It Pro",
+          "targetScene": "proshop",
+          "transitionVideo": "enter-proshop-desktop",
+          "x": 70,
+          "y": 39,
+          "width": 27,
+          "height": 18,
+          "centerX": 83.5,
+          "centerY": 48
+        }
+      }
+    }
+  }
+}
