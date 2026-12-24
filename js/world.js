@@ -287,7 +287,8 @@
       dragging = true;
       moved = false;
       col.setPointerCapture(event.pointerId);
-      apply(event.clientY);
+      state.boardIndex = index;
+      paintFaders();
       pingChannel(index, state.fader[index]);
     });
     col.addEventListener("pointermove", (event) => {
@@ -295,8 +296,9 @@
       moved = true;
       apply(event.clientY);
     });
-    col.addEventListener("pointerup", () => {
+    col.addEventListener("pointerup", (event) => {
       dragging = false;
+      if (moved) apply(event.clientY);
       showBoardDrawer(index, !moved);
     });
     col.addEventListener("click", (event) => {

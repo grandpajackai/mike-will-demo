@@ -26,13 +26,13 @@ window.EARDRUMMERS = {
   zones: {
     board: {
       desktop: {
-        consoleFaderBank: { x: 14, y: 47, width: 70, height: 28 },
-        vuMeterBridge: { x: 22, y: 45.5, width: 54, height: 8 },
+        consoleFaderBank: { x: 15, y: 56, width: 68, height: 20 },
+        vuMeterBridge: { x: 23, y: 49.2, width: 52, height: 6.2 },
         plaqueWallRight: { x: 78, y: 6, width: 22, height: 50 }
       },
       mobile: {
-        consoleFaderBank: { x: 2, y: 50, width: 96, height: 24 },
-        vuMeterBridge: { x: 6, y: 44, width: 88, height: 7 },
+        consoleFaderBank: { x: 8, y: 54, width: 84, height: 20 },
+        vuMeterBridge: { x: 10, y: 47.5, width: 80, height: 6 },
         plaqueWallRight: { x: 62, y: 8, width: 36, height: 30 }
       }
     },

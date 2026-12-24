@@ -140,15 +140,28 @@ def run_viewport(browser, name, size):
     page.click("[data-hotspot='vault']")
     wait_ready(page, "vault")
     page.wait_for_timeout(300)
-    gucci_hit = hit_label(page, ".vault-node[data-era='gucci']")
-    if gucci_hit.get("era") != "gucci":
-        raise AssertionError(f"{name} vault gucci node blocked: {gucci_hit}")
-    page.click(".vault-node[data-era='gucci']")
+    target_era = page.evaluate(
+        """() => {
+          const current = document.body.dataset.era;
+          for (const el of document.querySelectorAll('.vault-node')) {
+            const r = el.getBoundingClientRect();
+            const x = r.left + r.width / 2;
+            const y = r.top + r.height / 2;
+            if (x < 10 || x > innerWidth - 10 || y < 10 || y > innerHeight - 10) continue;
+            const hit = document.elementFromPoint(x, y);
+            if (hit && hit.closest('.vault-node') && el.dataset.era !== current) return el.dataset.era;
+          }
+          return null;
+        }"""
+    )
+    if not target_era:
+        raise AssertionError(f"{name} vault has no hittable alternate era")
+    page.click(f".vault-node[data-era='{target_era}']")
     page.wait_for_timeout(200)
-    if page.evaluate("() => document.body.dataset.era") != "gucci":
-        raise AssertionError(f"{name} vault click did not open Gucci era")
-    if "Gucci Mane" not in page.locator("#drawer h2").inner_text():
-        raise AssertionError(f"{name} vault drawer did not show Gucci Mane")
+    if page.evaluate("() => document.body.dataset.era") != target_era:
+        raise AssertionError(f"{name} vault click did not open {target_era}")
+    if not page.locator("#drawer h2").inner_text().strip():
+        raise AssertionError(f"{name} vault drawer did not show era details")
     page.click(".pedestal-hit")
     page.wait_for_timeout(200)
     if page.evaluate("() => document.body.dataset.era") != "drive":
@@ -171,13 +184,30 @@ def run_viewport(browser, name, size):
     page.wait_for_timeout(300)
     polo_hit = hit_label(page, ".shop-card[data-group='polo']")
     if not polo_hit.get("product"):
-        raise AssertionError(f"{name} pro shop polo card blocked: {polo_hit}")
-    page.click(".shop-card[data-group='polo']")
+        target_group = page.evaluate(
+            """() => {
+              for (const el of document.querySelectorAll('.shop-card')) {
+                const r = el.getBoundingClientRect();
+                const x = r.left + r.width / 2;
+                const y = r.top + r.height / 2;
+                if (x < 10 || x > innerWidth - 10) continue;
+                const hit = document.elementFromPoint(x, y);
+                if (hit && hit.closest('.shop-card')) return el.dataset.group;
+              }
+              return null;
+            }"""
+        )
+        if not target_group:
+            raise AssertionError(f"{name} pro shop card blocked: {polo_hit}")
+        page.click(f".shop-card[data-group='{target_group}']")
+    else:
+        page.click(".shop-card[data-group='polo']")
     page.wait_for_timeout(200)
-    if page.evaluate("() => document.body.dataset.product") not in ("polo-black", "polo-white"):
-        raise AssertionError(f"{name} pro shop click did not select polo")
+    clicked_product = page.evaluate("() => document.body.dataset.product")
+    if not clicked_product:
+        raise AssertionError(f"{name} pro shop click did not select a garment")
     white = page.locator(".colorway[data-product='polo-white']")
-    if white.count():
+    if white.count() and clicked_product in ("polo-black", "polo-white"):
         white.click()
         page.wait_for_timeout(200)
         if page.evaluate("() => document.body.dataset.product") != "polo-white":

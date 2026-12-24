@@ -88,12 +88,12 @@ a {
 .interact {
   position: absolute;
   inset: 0;
-  z-index: 6;
+  z-index: 13;
   pointer-events: none;
 }
 
 .interact {
-  z-index: 7;
+  z-index: 14;
 }
 
 .hotspots > *,
@@ -623,6 +623,13 @@ body[data-scene="board"] .stage {
 
 body[data-scene="vault"] .stage {
   background: #101214;
+}
+
+body[data-scene="board"] .hint,
+body[data-scene="vault"] .hint,
+body[data-scene="proshop"] .hint {
+  top: 56px;
+  bottom: auto;
 }
 
 body[data-scene="proshop"] .stage {
