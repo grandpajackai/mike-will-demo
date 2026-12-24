@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>@ 874 · The EarDrummers Headquarters</title>
+    <meta
+      name="description"
+      content="Arrive at The Wxllxm, 874 Joseph E. Lowery Blvd NW. Enter the EarDrummers headquarters: THE BOARD, THE VAULT, and THE PRO SHOP."
+    />
+    <link rel="stylesheet" href="css/world.css" />
+  </head>
+  <body data-scene="exterior" data-ready="false">
+    <div id="stage" class="stage">
+      <div id="frame" class="frame">
+        <img data-hold class="hold" alt="" />
+        <img data-plate class="plate is-on" alt="The Wxllxm, 874" />
+        <video data-video="a" class="reel" muted playsinline preload="auto"></video>
+        <video data-video="b" class="reel" muted playsinline preload="auto"></video>
+        <div id="hotspots" class="hotspots"></div>
+        <div id="interact" class="interact"></div>
+      </div>
+    </div>
+
+    <header class="topbar">
+      <button id="back" class="hairline-btn" type="button" hidden>Back to Atrium</button>
+      <p class="mark">874 · EARDRUMMERS</p>
+      <button id="menu-btn" class="hairline-btn" type="button" aria-expanded="false" aria-controls="menu">
+        Menu
+      </button>
+    </header>
+
+    <nav id="menu" class="menu" hidden>
+      <button type="button" data-go="exterior">874 Exterior</button>
+      <button type="button" data-go="atrium">Atrium</button>
+      <button type="button" data-go="board">The Board</button>
+      <button type="button" data-go="vault">The Vault</button>
+      <button type="button" data-go="proshop">The Pro Shop</button>
+      <a href="walkthrough/">Walkthrough</a>
+    </nav>
+
+    <aside id="drawer" class="drawer" hidden></aside>
+
+    <p id="hint" class="hint">Swipe up or open the door</p>
+
+    <nav id="strip" class="strip" aria-label="Headquarters">
+      <button type="button" data-go="exterior">874</button>
+      <button type="button" data-go="atrium">Atrium</button>
+      <button type="button" data-go="board">The Board</button>
+      <button type="button" data-go="vault">The Vault</button>
+      <button type="button" data-go="proshop">The Pro Shop</button>
+      <a href="walkthrough/">Walkthrough</a>
+    </nav>
+
+    <script src="js/catalog.js"></script>
+    <script src="js/cinema.js"></script>
+    <script src="js/world.js"></script>
+  </body>
+</html>
