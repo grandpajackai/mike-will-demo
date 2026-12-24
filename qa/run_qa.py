@@ -99,6 +99,16 @@ def run_viewport(browser, name, size):
     page.goto(BASE + "/", wait_until="networkidle")
     wait_ready(page, "exterior")
     page.wait_for_timeout(350)
+    if name == "mobile":
+        sign = page.evaluate(
+            """() => {
+              const plate = document.querySelector('[data-plate]');
+              const r = plate.getBoundingClientRect();
+              return { left: r.left, right: r.right, width: innerWidth, pos: getComputedStyle(plate).objectPosition };
+            }"""
+        )
+        if sign["left"] > 0.5 or sign["right"] < sign["width"] - 0.5:
+            raise AssertionError(f"mobile exterior plate does not cover viewport: {sign}")
     if save_named:
         shot(page, f"{prefix}_exterior.png")
 
@@ -131,6 +141,26 @@ def run_viewport(browser, name, size):
     after_level = float(page.locator(".fader[data-channel='humble']").get_attribute("data-level"))
     if after_level < 0.7:
         raise AssertionError(f"{name} board drag did not raise fader: {after_level}")
+    overlap = page.evaluate(
+        """() => {
+          const drawer = document.getElementById('drawer').getBoundingClientRect();
+          const bank = document.querySelector('.fader-bank').getBoundingClientRect();
+          const vu = document.querySelector('.vu-bridge').getBoundingClientRect();
+          const hits = (a, b) => !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+          const cs = getComputedStyle(document.getElementById('drawer'));
+          return {
+            faders: hits(drawer, bank),
+            vu: hits(drawer, vu),
+            z: Number(cs.zIndex),
+            bankZ: Number(getComputedStyle(document.querySelector('.interact')).zIndex),
+            bg: cs.backgroundColor
+          };
+        }"""
+    )
+    if overlap["faders"] or overlap["vu"]:
+        raise AssertionError(f"{name} board drawer overlaps console: {overlap}")
+    if overlap["z"] <= overlap["bankZ"]:
+        raise AssertionError(f"{name} board drawer z-index is not above faders: {overlap}")
     if save_named:
         shot(page, f"{prefix}_board_active.png")
     page.click("#back")
@@ -222,6 +252,24 @@ def run_viewport(browser, name, size):
     product = page.evaluate("() => document.body.dataset.product")
     if product != "hard-drive":
         raise AssertionError(f"{name} counter did not inspect MWM hard drive tee: {product}")
+    coverage = page.evaluate(
+        """() => {
+          const plate = document.querySelector('[data-plate]');
+          const video = document.querySelector('.reel.is-on');
+          const media = (video && getComputedStyle(video).opacity !== '0') ? video : plate;
+          const r = media.getBoundingClientRect();
+          const stage = document.getElementById('stage');
+          return {
+            left: r.left,
+            right: r.right,
+            width: innerWidth,
+            stageScroll: stage.scrollLeft,
+            frameLeft: document.getElementById('frame').getBoundingClientRect().left
+          };
+        }"""
+    )
+    if coverage["left"] > 0.5 or coverage["right"] < coverage["width"] - 0.5 or coverage["stageScroll"] or coverage["frameLeft"] < -0.5:
+        raise AssertionError(f"{name} pro shop media does not cover viewport: {coverage}")
     if save_named:
         shot(page, f"{prefix}_proshop_active.png")
 

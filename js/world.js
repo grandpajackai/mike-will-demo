@@ -51,6 +51,16 @@
     return pack[state.mobile ? "mobile" : "desktop"];
   }
 
+  function objectPosition() {
+    const parts = String(getComputedStyle(engine.plate).objectPosition || "50% 50%").split(/\s+/);
+    const parse = (value, fallback) => {
+      if (!value) return fallback;
+      if (value.endsWith("%")) return Math.min(1, Math.max(0, parseFloat(value) / 100));
+      return fallback;
+    };
+    return { x: parse(parts[0], 0.5), y: parse(parts[1] || parts[0], 0.5) };
+  }
+
   function mediaRect() {
     const plate = engine.plate;
     const natW = plate.naturalWidth || (state.mobile ? 720 : 1280);
@@ -60,20 +70,43 @@
     const scale = Math.max(vw / natW, vh / natH);
     const width = natW * scale;
     const height = natH * scale;
+    const pos = objectPosition();
     return {
-      left: (vw - width) / 2,
-      top: (vh - height) / 2,
+      left: (vw - width) * pos.x,
+      top: (vh - height) * pos.y,
       width,
       height
     };
   }
 
+  function lockStageScroll() {
+    if (stage.scrollLeft || stage.scrollTop) {
+      stage.scrollLeft = 0;
+      stage.scrollTop = 0;
+    }
+    if (frame.scrollLeft || frame.scrollTop) {
+      frame.scrollLeft = 0;
+      frame.scrollTop = 0;
+    }
+    if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
+  }
+
   function placeBox(el, box) {
     const rect = mediaRect();
-    el.style.left = rect.left + (box.x / 100) * rect.width + "px";
-    el.style.top = rect.top + (box.y / 100) * rect.height + "px";
-    el.style.width = (box.width / 100) * rect.width + "px";
-    el.style.height = (box.height / 100) * rect.height + "px";
+    const vw = frame.clientWidth || window.innerWidth;
+    const vh = frame.clientHeight || window.innerHeight;
+    let left = rect.left + (box.x / 100) * rect.width;
+    let top = rect.top + (box.y / 100) * rect.height;
+    let width = (box.width / 100) * rect.width;
+    let height = (box.height / 100) * rect.height;
+    const right = Math.min(vw, left + width);
+    const bottom = Math.min(vh, top + height);
+    left = Math.max(0, left);
+    top = Math.max(0, top);
+    el.style.left = left + "px";
+    el.style.top = top + "px";
+    el.style.width = Math.max(0, right - left) + "px";
+    el.style.height = Math.max(0, bottom - top) + "px";
   }
 
   function layoutFrame() {
@@ -153,6 +186,7 @@
     drawerEl.hidden = false;
     drawerEl.classList.add("is-open");
     state.drawerOpen = true;
+    lockStageScroll();
   }
 
   function closeDrawer() {
@@ -300,6 +334,7 @@
       dragging = false;
       if (moved) apply(event.clientY);
       showBoardDrawer(index, !moved);
+      lockStageScroll();
     });
     col.addEventListener("click", (event) => {
       event.preventDefault();
@@ -404,8 +439,14 @@
         centerTrack(scroller, track, getIndex());
       }
     };
-    scroller.addEventListener("pointerup", endDrag);
-    scroller.addEventListener("pointercancel", endDrag);
+    scroller.addEventListener("pointerup", () => {
+      endDrag();
+      lockStageScroll();
+    });
+    scroller.addEventListener("pointercancel", () => {
+      endDrag();
+      lockStageScroll();
+    });
     scroller.addEventListener(
       "click",
       (event) => {
@@ -732,6 +773,7 @@
       await engine.showPlateScene(plate);
     }
     renderSceneChrome();
+    lockStageScroll();
     state.transitioning = false;
     document.body.dataset.ready = "true";
   }
@@ -859,6 +901,7 @@
         const next = dx < 0 ? Math.min(items.length - 1, cardIndex + 1) : Math.max(0, cardIndex - 1);
         if (items[next]) selectProduct(items[next].index);
       }
+      lockStageScroll();
     });
   }
 
@@ -951,6 +994,7 @@
     setChrome();
     if (wasMobile !== state.mobile) settleScene(state.scene, { replace: true, silentHistory: true });
     else placeSceneLayers();
+    lockStageScroll();
   });
   window.addEventListener("popstate", () => {
     if (ignorePop) return;
@@ -958,6 +1002,9 @@
     if (next === state.scene) return;
     goTo(next, { silentHistory: true, force: true });
   });
+
+  stage.addEventListener("scroll", lockStageScroll);
+  frame.addEventListener("scroll", lockStageScroll);
 
   bindStageGestures();
   boot();
