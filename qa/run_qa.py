@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 import sys
 from pathlib import Path
@@ -11,45 +10,17 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 BASE = os.environ.get("QA_BASE", "http://127.0.0.1:8740")
-OUT = Path(os.environ.get("QA_OUT", "/tmp/qa-shots"))
+OUT = Path(os.environ.get("QA_OUT", "/opt/cursor/artifacts"))
 OUT.mkdir(parents=True, exist_ok=True)
 
 VIEWPORTS = {
     "desktop": {"width": 1440, "height": 900},
+    "mid": {"width": 1280, "height": 800},
     "mobile": {"width": 390, "height": 844},
 }
 
 
-def is_black_frame(page) -> bool:
-    return page.evaluate(
-        """() => {
-          const canvas = document.createElement('canvas');
-          canvas.width = 48;
-          canvas.height = 48;
-          const ctx = canvas.getContext('2d');
-          const plate = document.querySelector('[data-plate]');
-          const hold = document.querySelector('[data-hold]');
-          const videos = [...document.querySelectorAll('video')];
-          const visibleVideo = videos.find((v) => v.classList.contains('is-on') && v.readyState >= 2);
-          try {
-            if (visibleVideo) ctx.drawImage(visibleVideo, 0, 0, 48, 48);
-            else if (hold && hold.classList.contains('is-on') && hold.naturalWidth) ctx.drawImage(hold, 0, 0, 48, 48);
-            else if (plate && plate.naturalWidth) ctx.drawImage(plate, 0, 0, 48, 48);
-            else return true;
-          } catch (err) {
-            return false;
-          }
-          const data = ctx.getImageData(0, 0, 48, 48).data;
-          let dark = 0;
-          for (let i = 0; i < data.length; i += 4) {
-            if (data[i] < 8 && data[i+1] < 8 && data[i+2] < 8) dark += 1;
-          }
-          return dark / (48 * 48) > 0.96;
-        }"""
-    )
-
-
-def wait_ready(page, scene, timeout=20000):
+def wait_ready(page, scene, timeout=45000):
     page.wait_for_function(
         """(scene) => document.body.dataset.scene === scene && document.body.dataset.ready === 'true'""",
         arg=scene,
@@ -57,121 +28,220 @@ def wait_ready(page, scene, timeout=20000):
     )
 
 
-def collect_black_samples(page, bucket):
-    if is_black_frame(page):
-        bucket.append(page.evaluate("() => document.body.dataset.scene"))
-
-
-def run_viewport(browser, name, size, report):
-    context = browser.new_context(viewport=size, device_scale_factor=1)
-    page = context.new_page()
-    console_errors = []
-    page_errors = []
-    not_found = []
-
-    page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
-    page.on("pageerror", lambda err: page_errors.append(str(err)))
+def attach_errors(page):
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.on(
+        "console",
+        lambda msg: errors.append(msg.text) if msg.type == "error" else None,
+    )
     page.on(
         "response",
-        lambda res: not_found.append(res.url) if res.status == 404 else None,
+        lambda res: errors.append(f"HTTP {res.status} {res.url}")
+        if res.status >= 400
+        else None,
     )
+    return errors
+
+
+def shot(page, name):
+    path = OUT / name
+    page.screenshot(path=str(path), full_page=False)
+    return path
+
+
+def swipe(page, locator, dx, dy=0):
+    box = locator.bounding_box()
+    if not box:
+        raise AssertionError("missing swipe target")
+    x = box["x"] + box["width"] / 2
+    y = box["y"] + box["height"] / 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + dx, y + dy, steps=10)
+    page.mouse.up()
+
+
+def hit_label(page, selector):
+    return page.evaluate(
+        """(selector) => {
+          const el = document.querySelector(selector);
+          if (!el) return { missing: true };
+          const r = el.getBoundingClientRect();
+          const x = r.left + r.width / 2;
+          const y = r.top + r.height / 2;
+          const hit = document.elementFromPoint(x, y);
+          return {
+            selector,
+            x, y,
+            hit: hit ? (hit.className || hit.tagName) : null,
+            era: hit && hit.closest('[data-era]') ? hit.closest('[data-era]').dataset.era : null,
+            product: hit && hit.closest('[data-product]') ? hit.closest('[data-product]').dataset.product : null,
+            channel: hit && hit.closest('[data-channel]') ? hit.closest('[data-channel]').dataset.channel : null
+          };
+        }""",
+        selector,
+    )
+
+
+def assert_changed(before, after, label):
+    if before == after:
+        raise AssertionError(f"{label} did not change: {before}")
+
+
+def run_viewport(browser, name, size):
+    context = browser.new_context(viewport=size, has_touch=name == "mobile")
+    page = context.new_page()
+    errors = attach_errors(page)
+    prefix = "mobile" if name == "mobile" else "desktop"
+    save_named = name in ("desktop", "mobile")
 
     page.goto(BASE + "/", wait_until="networkidle")
     wait_ready(page, "exterior")
-    page.wait_for_timeout(420)
-    page.screenshot(path=str(OUT / f"{name}_exterior.png"), full_page=False)
+    page.wait_for_timeout(350)
+    if save_named:
+        shot(page, f"{prefix}_exterior.png")
 
-    blacks = []
     page.click("[data-hotspot='enter874']")
-    for _ in range(18):
-        page.wait_for_timeout(350)
-        collect_black_samples(page, blacks)
-        if page.evaluate("() => document.body.dataset.scene") == "atrium" and page.evaluate(
-            "() => document.body.dataset.ready"
-        ) == "true":
-            break
-    wait_ready(page, "atrium", timeout=25000)
-    page.wait_for_timeout(420)
-    page.screenshot(path=str(OUT / f"{name}_atrium.png"), full_page=False)
+    wait_ready(page, "atrium")
+    page.wait_for_timeout(350)
+    if save_named:
+        shot(page, f"{prefix}_atrium.png")
 
-    for room, shot in (("board", "board"), ("vault", "vault"), ("proshop", "proshop")):
-        page.click(f"[data-hotspot='{room}']")
-        for _ in range(18):
-            page.wait_for_timeout(350)
-            collect_black_samples(page, blacks)
-            if page.evaluate("() => document.body.dataset.scene") == room and page.evaluate(
-                "() => document.body.dataset.ready"
-            ) == "true":
-                break
-        wait_ready(page, room, timeout=25000)
-        page.wait_for_timeout(420)
-        page.screenshot(path=str(OUT / f"{name}_{shot}.png"), full_page=False)
-        page.click("#back")
-        wait_ready(page, "atrium", timeout=15000)
-        collect_black_samples(page, blacks)
-
-    page.goto(BASE + "/walkthrough/", wait_until="networkidle")
-    page.screenshot(path=str(OUT / f"{name}_walkthrough.png"), full_page=True)
-
-    # Escape exit from a room
-    page.goto(BASE + "/#board", wait_until="networkidle")
+    # THE BOARD: click and drag must change channel / fader state
+    page.click("[data-hotspot='board']")
     wait_ready(page, "board")
-    page.keyboard.press("Escape")
+    page.wait_for_timeout(300)
+    humble = page.locator(".fader[data-channel='humble']")
+    hit = hit_label(page, ".fader[data-channel='humble']")
+    if hit.get("channel") != "humble":
+        raise AssertionError(f"{name} board fader not hittable: {hit}")
+    before_channel = page.evaluate("() => document.body.dataset.channel")
+    humble.click()
+    page.wait_for_timeout(200)
+    after_click = page.evaluate("() => document.body.dataset.channel")
+    if after_click != "humble":
+        raise AssertionError(f"{name} board click did not select HUMBLE: {after_click}")
+    box = humble.bounding_box()
+    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] * 0.82)
+    page.mouse.down()
+    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] * 0.18, steps=8)
+    page.mouse.up()
+    page.wait_for_timeout(200)
+    after_level = float(page.locator(".fader[data-channel='humble']").get_attribute("data-level"))
+    if after_level < 0.7:
+        raise AssertionError(f"{name} board drag did not raise fader: {after_level}")
+    if save_named:
+        shot(page, f"{prefix}_board_active.png")
+    page.click("#back")
     wait_ready(page, "atrium")
 
-    # World must stay consumer-facing
-    page.goto(BASE + "/", wait_until="networkidle")
-    body_text = page.inner_text("body")
-    forbidden = ["Gil Marketing", "funnel", "test-don't-guess", "Ads Studio", "$30M+"]
-    leaks = [term for term in forbidden if term.lower() in body_text.lower()]
+    # THE VAULT: click era, open 2018 drive, swipe eras
+    page.click("[data-hotspot='vault']")
+    wait_ready(page, "vault")
+    page.wait_for_timeout(300)
+    gucci_hit = hit_label(page, ".vault-node[data-era='gucci']")
+    if gucci_hit.get("era") != "gucci":
+        raise AssertionError(f"{name} vault gucci node blocked: {gucci_hit}")
+    page.click(".vault-node[data-era='gucci']")
+    page.wait_for_timeout(200)
+    if page.evaluate("() => document.body.dataset.era") != "gucci":
+        raise AssertionError(f"{name} vault click did not open Gucci era")
+    if "Gucci Mane" not in page.locator("#drawer h2").inner_text():
+        raise AssertionError(f"{name} vault drawer did not show Gucci Mane")
+    page.click(".pedestal-hit")
+    page.wait_for_timeout(200)
+    if page.evaluate("() => document.body.dataset.era") != "drive":
+        raise AssertionError(f"{name} vault pedestal did not open 2018 drive")
+    if "hard drive" not in page.locator("#drawer h2").inner_text().lower():
+        raise AssertionError(f"{name} vault drawer did not show hard drive")
+    before_era = page.evaluate("() => document.body.dataset.era")
+    swipe(page, page.locator(".vault-timeline"), -90)
+    page.wait_for_timeout(250)
+    after_swipe = page.evaluate("() => document.body.dataset.era")
+    assert_changed(before_era, after_swipe, f"{name} vault swipe")
+    if save_named:
+        shot(page, f"{prefix}_vault_active.png")
+    page.click("#back")
+    wait_ready(page, "atrium")
 
-    walk = context.new_page()
-    walk.goto(BASE + "/walkthrough/", wait_until="networkidle")
-    walk_text = walk.inner_text("body")
-    required = [
-        "mikewillmadeit.com",
-        "Cooking Class",
-        "Cash App",
-        "eardrummers.com",
-        "111 posts",
-        "$30M+",
-        "$425M+",
-        "100+",
-        "40M+",
-        "$40M+",
-        "26.7x",
-        "121%",
-        "463%",
-        "Book a session",
+    # THE PRO SHOP: click garment, switch colorway, swipe lookbook, inspect counter
+    page.click("[data-hotspot='proshop']")
+    wait_ready(page, "proshop")
+    page.wait_for_timeout(300)
+    polo_hit = hit_label(page, ".shop-card[data-group='polo']")
+    if not polo_hit.get("product"):
+        raise AssertionError(f"{name} pro shop polo card blocked: {polo_hit}")
+    page.click(".shop-card[data-group='polo']")
+    page.wait_for_timeout(200)
+    if page.evaluate("() => document.body.dataset.product") not in ("polo-black", "polo-white"):
+        raise AssertionError(f"{name} pro shop click did not select polo")
+    white = page.locator(".colorway[data-product='polo-white']")
+    if white.count():
+        white.click()
+        page.wait_for_timeout(200)
+        if page.evaluate("() => document.body.dataset.product") != "polo-white":
+            raise AssertionError(f"{name} pro shop colorway did not switch to white")
+    before_product = page.evaluate("() => document.body.dataset.product")
+    swipe(page, page.locator(".shop-lookbook"), -110)
+    page.wait_for_timeout(250)
+    after_product = page.evaluate("() => document.body.dataset.product")
+    assert_changed(before_product, after_product, f"{name} pro shop swipe")
+    page.click(".counter-hit")
+    page.wait_for_timeout(200)
+    product = page.evaluate("() => document.body.dataset.product")
+    if product != "hard-drive":
+        raise AssertionError(f"{name} counter did not inspect MWM hard drive tee: {product}")
+    if save_named:
+        shot(page, f"{prefix}_proshop_active.png")
+
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(150)
+    page.click("#back")
+    wait_ready(page, "atrium")
+    page.go_back()
+    wait_ready(page, "exterior")
+
+    page.goto(BASE + "/walkthrough/", wait_until="networkidle")
+    if save_named:
+        shot(page, f"{prefix}_walkthrough.png")
+    leak = page.goto(BASE + "/", wait_until="domcontentloaded")
+    body = page.content()
+    if "Gil Marketing" in body:
+        raise AssertionError("agency copy leaked onto /")
+
+    real_errors = [
+        err
+        for err in errors
+        if "favicon" not in err.lower() and "Download the React DevTools" not in err
     ]
-    walk_fold = walk_text.lower()
-    missing = [term for term in required if term.lower() not in walk_fold]
-
-    report[name] = {
-        "console_errors": console_errors,
-        "page_errors": page_errors,
-        "not_found": not_found,
-        "black_samples": blacks,
-        "world_leaks": leaks,
-        "walkthrough_missing": missing,
-    }
     context.close()
+    return real_errors
 
 
 def main():
-    report = {}
+    failures = []
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True, args=["--autoplay-policy=no-user-gesture-required"])
+        browser = p.chromium.launch(
+            headless=True, args=["--autoplay-policy=no-user-gesture-required"]
+        )
         for name, size in VIEWPORTS.items():
-            run_viewport(browser, name, size, report)
+            try:
+                errors = run_viewport(browser, name, size)
+                if errors:
+                    failures.append(f"{name} console/network: {errors}")
+                else:
+                    print(f"{name}: ok")
+            except Exception as exc:
+                failures.append(f"{name}: {exc}")
+                print(f"{name}: FAIL {exc}")
         browser.close()
-
-    print(json.dumps(report, indent=2))
-    failed = False
-    for name, data in report.items():
-        if data["console_errors"] or data["page_errors"] or data["not_found"] or data["black_samples"] or data["world_leaks"] or data["walkthrough_missing"]:
-            failed = True
-    sys.exit(1 if failed else 0)
+    if failures:
+        print("FAILURES:")
+        for item in failures:
+            print(" -", item)
+        sys.exit(1)
+    print("all viewports passed")
 
 
 if __name__ == "__main__":

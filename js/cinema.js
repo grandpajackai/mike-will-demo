@@ -1,5 +1,5 @@
 (function (global) {
-  const DISSOLVE_MS = 360;
+  const DISSOLVE_MS = 380;
 
   function wait(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
@@ -34,16 +34,23 @@
   function waitForDecodedFrame(video) {
     return new Promise((resolve, reject) => {
       let settled = false;
+      const cleanup = () => {
+        video.removeEventListener("error", onError);
+        video.removeEventListener("loadeddata", finish);
+        video.removeEventListener("canplay", finish);
+      };
       const finish = () => {
         if (settled) return;
         if (video.readyState >= 2 && video.videoWidth > 0) {
           settled = true;
+          cleanup();
           resolve();
         }
       };
       const onError = () => {
         if (settled) return;
         settled = true;
+        cleanup();
         reject(new Error("Video failed to decode"));
       };
       video.addEventListener("error", onError, { once: true });
@@ -55,6 +62,7 @@
         if (video.readyState >= 2 && video.videoWidth > 0) finish();
         else {
           settled = true;
+          cleanup();
           reject(new Error("Video decode timeout"));
         }
       }, 8000);
@@ -90,6 +98,7 @@
       this.active = 0;
       this.mode = "plate";
       this.loopToken = 0;
+      this.gen = 0;
       this.busy = false;
       this.videos.forEach((video) => {
         video.muted = true;
@@ -99,7 +108,10 @@
         video.preload = "auto";
         video.controls = false;
         video.disablePictureInPicture = true;
+        video.style.pointerEvents = "none";
       });
+      this.plate.style.pointerEvents = "none";
+      this.hold.style.pointerEvents = "none";
     }
 
     get live() {
@@ -108,6 +120,23 @@
 
     get idle() {
       return this.videos[1 - this.active];
+    }
+
+    stale(gen) {
+      return gen !== this.gen;
+    }
+
+    abort() {
+      this.gen += 1;
+      this.loopToken += 1;
+      this.busy = false;
+      this.videos.forEach((video) => {
+        try {
+          video.pause();
+        } catch (err) {
+          /* ignore */
+        }
+      });
     }
 
     currentPlateSrc() {
@@ -179,25 +208,33 @@
       await waitForPresentedFrame(video);
     }
 
-    async dissolveTo(video) {
+    async dissolveTo(video, gen) {
       const outgoing = this.live;
       video.classList.add("is-front");
       video.classList.add("is-on");
       await wait(DISSOLVE_MS);
+      if (this.stale(gen)) return;
       if (outgoing !== video) this.hideVideo(outgoing);
       this.active = this.videos.indexOf(video);
       this.mode = "video";
       this.hold.classList.remove("is-on");
+      this.plate.classList.add("is-on");
     }
 
     async playCutscene(src, nextPlate) {
+      const gen = ++this.gen;
       this.loopToken += 1;
       this.busy = true;
       await this.holdCurrentLook();
+      if (this.stale(gen)) return;
       if (nextPlate) await decodeImage(this.plate, nextPlate);
+      if (this.stale(gen)) return;
+      this.plate.classList.add("is-on");
       const incoming = this.mode === "video" ? this.idle : this.live;
       await this.prepare(incoming, src, false);
-      await this.dissolveTo(incoming);
+      if (this.stale(gen)) return;
+      await this.dissolveTo(incoming, gen);
+      if (this.stale(gen)) return;
       await new Promise((resolve) => {
         const done = () => {
           incoming.removeEventListener("ended", done);
@@ -208,42 +245,51 @@
         const ms = Math.max(1200, ((incoming.duration || 6) + 0.4) * 1000);
         setTimeout(done, ms);
       });
+      if (this.stale(gen)) return;
       incoming.pause();
       await this.freezeLiveFrame();
       this.busy = false;
     }
 
     async showPlateScene(src) {
+      const gen = ++this.gen;
       this.loopToken += 1;
       await this.holdCurrentLook();
+      if (this.stale(gen)) return;
       await this.setPlate(src);
+      if (this.stale(gen)) return;
       this.plate.classList.add("is-on");
       this.videos.forEach((video) => this.hideVideo(video));
       await wait(DISSOLVE_MS);
+      if (this.stale(gen)) return;
       this.hold.classList.remove("is-on");
       this.mode = "plate";
     }
 
     async startIdle(src, plateSrc) {
+      const gen = ++this.gen;
       const token = ++this.loopToken;
       if (plateSrc) await this.setPlate(plateSrc);
+      if (this.stale(gen) || token !== this.loopToken) return;
+      this.plate.classList.add("is-on");
       const incoming = this.mode === "video" ? this.idle : this.live;
       await this.prepare(incoming, src, false);
-      if (token !== this.loopToken) return;
-      await this.dissolveTo(incoming);
-      this.watchLoop(incoming, src, token);
+      if (this.stale(gen) || token !== this.loopToken) return;
+      await this.dissolveTo(incoming, gen);
+      if (this.stale(gen) || token !== this.loopToken) return;
+      this.watchLoop(incoming, src, token, gen);
     }
 
-    watchLoop(video, src, token) {
+    watchLoop(video, src, token, gen) {
       const tick = async () => {
-        if (token !== this.loopToken) return;
+        if (token !== this.loopToken || this.stale(gen)) return;
         if (video.duration && video.currentTime >= video.duration - 0.42) {
           const incoming = this.idle;
           try {
             await this.prepare(incoming, src, false);
-            if (token !== this.loopToken) return;
-            await this.dissolveTo(incoming);
-            this.watchLoop(incoming, src, token);
+            if (token !== this.loopToken || this.stale(gen)) return;
+            await this.dissolveTo(incoming, gen);
+            this.watchLoop(incoming, src, token, gen);
           } catch (err) {
             video.loop = true;
             video.play().catch(() => {});
