@@ -145,9 +145,9 @@ def run_viewport(browser, name, size):
           const current = document.body.dataset.era;
           for (const el of document.querySelectorAll('.vault-node')) {
             const r = el.getBoundingClientRect();
-            const x = r.left + r.width / 2;
+            const x = Math.min(innerWidth - 8, Math.max(8, r.left + r.width / 2));
             const y = r.top + r.height / 2;
-            if (x < 10 || x > innerWidth - 10 || y < 10 || y > innerHeight - 10) continue;
+            if (r.right < 8 || r.left > innerWidth - 8 || y < 10 || y > innerHeight - 10) continue;
             const hit = document.elementFromPoint(x, y);
             if (hit && hit.closest('.vault-node') && el.dataset.era !== current) return el.dataset.era;
           }

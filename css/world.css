@@ -465,7 +465,7 @@ a {
 .shop-track {
   display: flex;
   align-items: stretch;
-  gap: 16px;
+  gap: 22px;
   height: 100%;
   padding: 10px 0 8px;
   transform: translateX(calc(var(--shift, 0px) + var(--drag, 0px)));
@@ -481,11 +481,12 @@ a {
 .vault-node,
 .shop-card {
   flex: 0 0 auto;
-  min-width: 132px;
+  min-width: 168px;
+  max-width: 196px;
   background: transparent;
   border: 0;
   border-top: 1px solid var(--line);
-  padding: 8px 4px 0;
+  padding: 8px 10px 0 0;
   text-align: left;
   cursor: pointer;
 }
@@ -504,6 +505,7 @@ a {
   font-family: var(--serif);
   font-weight: 500;
   font-size: 16px;
+  line-height: 1.2;
 }
 
 .shop-card em {
