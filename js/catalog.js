@@ -23,6 +23,40 @@ window.EARDRUMMERS = {
       }
     }
   },
+  zones: {
+    board: {
+      desktop: {
+        consoleFaderBank: { x: 15, y: 56, width: 68, height: 20 },
+        vuMeterBridge: { x: 23, y: 49.2, width: 52, height: 6.2 },
+        plaqueWallRight: { x: 78, y: 6, width: 22, height: 50 }
+      },
+      mobile: {
+        consoleFaderBank: { x: 8, y: 54, width: 84, height: 20 },
+        vuMeterBridge: { x: 10, y: 47.5, width: 80, height: 6 },
+        plaqueWallRight: { x: 62, y: 8, width: 36, height: 30 }
+      }
+    },
+    vault: {
+      desktop: {
+        leftShelves: { x: 0, y: 8, width: 28, height: 56 },
+        rightShelves: { x: 72, y: 8, width: 28, height: 56 },
+        pedestal: { x: 39, y: 40, width: 22, height: 24 }
+      },
+      mobile: {
+        leftShelves: { x: 0, y: 16, width: 22, height: 40 },
+        rightShelves: { x: 78, y: 16, width: 22, height: 40 },
+        pedestal: { x: 30, y: 38, width: 40, height: 24 }
+      }
+    },
+    proshop: {
+      desktop: {
+        counter: { x: 64, y: 50, width: 34, height: 34 }
+      },
+      mobile: {
+        counter: { x: 50, y: 50, width: 48, height: 24 }
+      }
+    }
+  },
   plates: {
     exterior: { desktop: "assets/images/exterior-874-desktop.png", mobile: "assets/images/exterior-874-mobile.png" },
     exteriorOpen: { desktop: "assets/images/exterior-874-open-desktop.png", mobile: "assets/images/exterior-874-open-mobile.png" },
@@ -175,6 +209,9 @@ window.EARDRUMMERS = {
       house: "Made-It Pro",
       name: "The MXP Golf Polo",
       detail: "Black · golf capsule",
+      colorway: "Black",
+      group: "polo",
+      fabric: "Performance pique",
       price: "$110",
       href: "https://made-itpro.com/products/first-round-polo-2",
       rail: "left"
@@ -184,6 +221,9 @@ window.EARDRUMMERS = {
       house: "Made-It Pro",
       name: "The MXP Golf Polo",
       detail: "White · golf capsule",
+      colorway: "White",
+      group: "polo",
+      fabric: "Performance pique",
       price: "$110",
       href: "https://made-itpro.com/products/first-round-polo-1",
       rail: "left"
@@ -193,6 +233,9 @@ window.EARDRUMMERS = {
       house: "Made-It Pro",
       name: "The MXP Quarter Zip",
       detail: "Black",
+      colorway: "Black",
+      group: "qzip",
+      fabric: "Brushed stretch knit",
       price: "$150",
       href: "https://made-itpro.com/products/the-mdx-quarter-zip-black",
       rail: "left"
@@ -202,6 +245,9 @@ window.EARDRUMMERS = {
       house: "Made-It Pro",
       name: "The MXP Quarter Zip",
       detail: "Grey",
+      colorway: "Grey",
+      group: "qzip",
+      fabric: "Brushed stretch knit",
       price: "$150",
       href: "https://made-itpro.com/products/the-mdx-quarter-zip-grey",
       rail: "left"
@@ -211,6 +257,9 @@ window.EARDRUMMERS = {
       house: "Made-It Pro",
       name: "The MXP Club Tee",
       detail: "Black",
+      colorway: "Black",
+      group: "club",
+      fabric: "Heavy cotton jersey",
       price: "$65",
       href: "https://made-itpro.com/products/the-mdx-club-tee-black",
       rail: "left"
@@ -220,6 +269,9 @@ window.EARDRUMMERS = {
       house: "Made-It Pro",
       name: "The MXP Golf Cap",
       detail: "Black",
+      colorway: "Black",
+      group: "cap",
+      fabric: "Structured twill",
       price: "$60",
       href: "https://made-itpro.com/products/mxp-club-cap-001",
       rail: "left"
@@ -229,6 +281,9 @@ window.EARDRUMMERS = {
       house: "MWM",
       name: "MWM Hard Drive Tee",
       detail: "The hard-drive story, worn",
+      colorway: "Black",
+      group: "hard-drive",
+      fabric: "Heavy cotton jersey",
       price: "$65",
       href: "https://mikewillmadeit.shop/products/mwm-hard-drive-tee",
       rail: "counter"
