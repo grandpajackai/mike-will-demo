@@ -1,0 +1,197 @@
+{
+  "plate": "assets/vault-archive-room.jpg",
+  "width": 1280,
+  "height": 720,
+  "mobileCrop": {
+    "left": 220,
+    "width": 520
+  },
+  "crateSlots": [
+    [
+      242,
+      428,
+      380,
+      404,
+      18,
+      170
+    ],
+    [
+      392,
+      402,
+      518,
+      380,
+      16,
+      155
+    ],
+    [
+      530,
+      378,
+      646,
+      358,
+      15,
+      142
+    ],
+    [
+      658,
+      356,
+      764,
+      338,
+      14,
+      130
+    ],
+    [
+      776,
+      336,
+      874,
+      319,
+      13,
+      120
+    ]
+  ],
+  "frontLipPolygon": [
+    [
+      128,
+      386
+    ],
+    [
+      232,
+      445
+    ],
+    [
+      232,
+      534
+    ],
+    [
+      895,
+      420
+    ],
+    [
+      908,
+      420
+    ],
+    [
+      908,
+      720
+    ],
+    [
+      128,
+      720
+    ]
+  ],
+  "covers": [
+    {
+      "slug": "ransom-2",
+      "title": "Ransom 2",
+      "year": "2017",
+      "artist": "Mike WiLL Made-It",
+      "image": "assets/covers/ransom-2.jpg"
+    },
+    {
+      "slug": "est-1989-pt-2",
+      "title": "Est. in 1989 Pt. 2",
+      "year": "2012",
+      "artist": "Mike WiLL Made-It",
+      "image": "assets/covers/est-1989-pt-2.jpg"
+    },
+    {
+      "slug": "sremmlife",
+      "title": "SremmLife",
+      "year": "2015",
+      "artist": "Rae Sremmurd",
+      "image": "assets/covers/sremmlife.jpg"
+    },
+    {
+      "slug": "sremmlife-2",
+      "title": "SremmLife 2",
+      "year": "2016",
+      "artist": "Rae Sremmurd",
+      "image": "assets/covers/sremmlife-2.jpg"
+    },
+    {
+      "slug": "damn",
+      "title": "DAMN.",
+      "year": "2017",
+      "artist": "Kendrick Lamar",
+      "image": "assets/covers/damn.jpg"
+    },
+    {
+      "slug": "lemonade",
+      "title": "Lemonade",
+      "year": "2016",
+      "artist": "Beyoncé",
+      "image": "assets/covers/lemonade.jpg"
+    },
+    {
+      "slug": "r3set",
+      "title": "R3SET",
+      "year": "2026",
+      "artist": "Mike WiLL Made-It",
+      "image": "assets/covers/r3set.jpg"
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "hard-drive-2018",
+      "label": "The 2018 Recovered Hard Drive",
+      "role": "Archival Studio Vault · Unreleased EarDrummers Masters",
+      "center": {
+        "x": 978,
+        "y": 286,
+        "nx": 0.764,
+        "ny": 0.397
+      },
+      "bbox": {
+        "x": 858,
+        "y": 206,
+        "w": 257,
+        "h": 348,
+        "nx": 0.67,
+        "ny": 0.286,
+        "nw": 0.201,
+        "nh": 0.483
+      }
+    },
+    {
+      "id": "grammy-wall-left",
+      "label": "Grammy Hardware & Platinum Plaques",
+      "role": "HUMBLE. · Formation · EarDrummers Trophy Archive",
+      "center": {
+        "x": 468,
+        "y": 170,
+        "nx": 0.366,
+        "ny": 0.236
+      },
+      "bbox": {
+        "x": 418,
+        "y": 70,
+        "w": 100,
+        "h": 200,
+        "nx": 0.327,
+        "ny": 0.097,
+        "nw": 0.078,
+        "nh": 0.278
+      }
+    },
+    {
+      "id": "grammy-wall-right",
+      "label": "Billboard & RIAA Plaque Alcove",
+      "role": "Multi-Platinum Singles & Album Certifications",
+      "center": {
+        "x": 832,
+        "y": 170,
+        "nx": 0.65,
+        "ny": 0.236
+      },
+      "bbox": {
+        "x": 782,
+        "y": 70,
+        "w": 100,
+        "h": 200,
+        "nx": 0.611,
+        "ny": 0.097,
+        "nw": 0.078,
+        "nh": 0.278
+      }
+    }
+  ]
+}

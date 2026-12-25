@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Playwright QA for @ 874 cinematic world."""
+"""Playwright QA for Pass 3 @ 874 rooms."""
 
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -14,9 +15,9 @@ OUT = Path(os.environ.get("QA_OUT", "/opt/cursor/artifacts"))
 OUT.mkdir(parents=True, exist_ok=True)
 
 VIEWPORTS = {
-    "desktop": {"width": 1440, "height": 900},
-    "mid": {"width": 1280, "height": 800},
-    "mobile": {"width": 390, "height": 844},
+    "1440": {"width": 1440, "height": 900},
+    "1280": {"width": 1280, "height": 800},
+    "390": {"width": 390, "height": 844},
 }
 
 
@@ -31,15 +32,10 @@ def wait_ready(page, scene, timeout=45000):
 def attach_errors(page):
     errors = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
-    page.on(
-        "console",
-        lambda msg: errors.append(msg.text) if msg.type == "error" else None,
-    )
+    page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
     page.on(
         "response",
-        lambda res: errors.append(f"HTTP {res.status} {res.url}")
-        if res.status >= 400
-        else None,
+        lambda res: errors.append(f"HTTP {res.status} {res.url}") if res.status >= 400 else None,
     )
     return errors
 
@@ -50,242 +46,249 @@ def shot(page, name):
     return path
 
 
-def swipe(page, locator, dx, dy=0):
-    box = locator.bounding_box()
-    if not box:
-        raise AssertionError("missing swipe target")
-    x = box["x"] + box["width"] / 2
-    y = box["y"] + box["height"] / 2
-    page.mouse.move(x, y)
-    page.mouse.down()
-    page.mouse.move(x + dx, y + dy, steps=10)
-    page.mouse.up()
-
-
-def hit_label(page, selector):
-    return page.evaluate(
-        """(selector) => {
-          const el = document.querySelector(selector);
-          if (!el) return { missing: true };
-          const r = el.getBoundingClientRect();
-          const x = r.left + r.width / 2;
-          const y = r.top + r.height / 2;
-          const hit = document.elementFromPoint(x, y);
-          return {
-            selector,
-            x, y,
-            hit: hit ? (hit.className || hit.tagName) : null,
-            era: hit && hit.closest('[data-era]') ? hit.closest('[data-era]').dataset.era : null,
-            product: hit && hit.closest('[data-product]') ? hit.closest('[data-product]').dataset.product : null,
-            channel: hit && hit.closest('[data-channel]') ? hit.closest('[data-channel]').dataset.channel : null
-          };
-        }""",
-        selector,
+def assert_no_side_panels(page, label):
+    found = page.evaluate(
+        """() => {
+          const bad = [];
+          if (document.querySelector('.drawer, .fader-bank, .shop-lookbook, .vault-timeline, .strip, .menu')) {
+            bad.push('legacy-panel');
+          }
+          const caption = document.getElementById('caption');
+          if (caption && !caption.hidden) {
+            const cs = getComputedStyle(caption);
+            if (cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent') {
+              bad.push('caption-bg:' + cs.backgroundColor);
+            }
+          }
+          return bad;
+        }"""
     )
+    if found:
+        raise AssertionError(f"{label} still has side panels or boxed caption: {found}")
 
 
-def assert_changed(before, after, label):
-    if before == after:
-        raise AssertionError(f"{label} did not change: {before}")
+def assert_not_black(page, label):
+    sample = page.evaluate(
+        """() => {
+          const c = document.createElement('canvas');
+          c.width = 32; c.height = 18;
+          const ctx = c.getContext('2d');
+          const plate = document.querySelector('[data-plate]');
+          ctx.drawImage(plate, 0, 0, 32, 18);
+          const data = ctx.getImageData(0, 0, 32, 18).data;
+          let sum = 0;
+          for (let i = 0; i < data.length; i += 4) sum += data[i] + data[i+1] + data[i+2];
+          return sum / (32 * 18);
+        }"""
+    )
+    if sample < 8:
+        raise AssertionError(f"{label} plate looks like a black frame: {sample}")
+
+
+def blue_wash(path, size):
+    raw = path.with_suffix(".rgb")
+    subprocess.check_call(
+        ["ffmpeg", "-y", "-i", str(path), "-f", "rawvideo", "-pix_fmt", "rgb24", str(raw)],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    data = raw.read_bytes()
+    raw.unlink(missing_ok=True)
+    width, height = size["width"], size["height"]
+    blue = 0
+    samples = 0
+    for y in range(int(height * 0.62), height, 4):
+        for x in range(0, int(width * 0.42), 4):
+            i = (y * width + x) * 3
+            r, g, b = data[i], data[i + 1], data[i + 2]
+            samples += 1
+            if b > r + 40 and b > g + 30 and b > 70:
+                blue += 1
+    return samples and blue / samples > 0.18
+
+
+def enter_room(page, room):
+    page.goto(BASE + "/#" + room, wait_until="networkidle")
+    wait_ready(page, room)
+    page.wait_for_timeout(400)
 
 
 def run_viewport(browser, name, size):
-    context = browser.new_context(viewport=size, has_touch=name == "mobile")
+    context = browser.new_context(viewport=size, has_touch=name == "390")
     page = context.new_page()
     errors = attach_errors(page)
-    prefix = "mobile" if name == "mobile" else "desktop"
-    save_named = name in ("desktop", "mobile")
+    prefix = f"vp{name}"
 
     page.goto(BASE + "/", wait_until="networkidle")
     wait_ready(page, "exterior")
-    page.wait_for_timeout(350)
-    if name == "mobile":
-        sign = page.evaluate(
-            """() => {
-              const plate = document.querySelector('[data-plate]');
-              const r = plate.getBoundingClientRect();
-              return { left: r.left, right: r.right, width: innerWidth, pos: getComputedStyle(plate).objectPosition };
-            }"""
-        )
-        if sign["left"] > 0.5 or sign["right"] < sign["width"] - 0.5:
-            raise AssertionError(f"mobile exterior plate does not cover viewport: {sign}")
-    if save_named:
-        shot(page, f"{prefix}_exterior.png")
+    page.wait_for_timeout(250)
+    shot(page, f"{prefix}_exterior.png")
+    assert_no_side_panels(page, f"{name} exterior")
 
     page.click("[data-hotspot='enter874']")
     wait_ready(page, "atrium")
-    page.wait_for_timeout(350)
-    if save_named:
-        shot(page, f"{prefix}_atrium.png")
+    page.wait_for_timeout(250)
+    shot(page, f"{prefix}_atrium.png")
 
-    # THE BOARD: click and drag must change channel / fader state
-    page.click("[data-hotspot='board']")
-    wait_ready(page, "board")
-    page.wait_for_timeout(300)
-    humble = page.locator(".fader[data-channel='humble']")
-    hit = hit_label(page, ".fader[data-channel='humble']")
-    if hit.get("channel") != "humble":
-        raise AssertionError(f"{name} board fader not hittable: {hit}")
-    before_channel = page.evaluate("() => document.body.dataset.channel")
-    humble.click()
+    enter_room(page, "board")
+    assert_not_black(page, f"{name} board")
+    board = page.evaluate(
+        """() => ({
+          plate: document.querySelector('[data-plate]').getAttribute('src'),
+          faders: document.querySelectorAll('.fader, .fader-bank').length,
+          caption: document.getElementById('caption').hidden,
+          title: document.querySelector('.caption-title')?.textContent || '',
+          mike: Boolean(document.querySelector("[data-hotspot='mike-will']"))
+        })"""
+    )
+    if "board-mike-desktop.jpg" not in (board["plate"] or ""):
+        raise AssertionError(f"{name} board plate is not Mike: {board}")
+    if board["faders"]:
+        raise AssertionError(f"{name} board still has slider panel")
+    if board["caption"] or "Mike" not in board["title"]:
+        raise AssertionError(f"{name} board caption missing: {board}")
+    if not board["mike"]:
+        raise AssertionError(f"{name} board missing Mike hotspot")
+    assert_no_side_panels(page, f"{name} board")
+    shot(page, f"{prefix}_board.png")
+    page.click("[data-hotspot='ssl-console']")
     page.wait_for_timeout(200)
-    after_click = page.evaluate("() => document.body.dataset.channel")
-    if after_click != "humble":
-        raise AssertionError(f"{name} board click did not select HUMBLE: {after_click}")
-    box = humble.bounding_box()
-    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] * 0.82)
+    shot(page, f"{prefix}_board_console.png")
+
+    enter_room(page, "proshop")
+    page.wait_for_timeout(500)
+    shop = page.evaluate(
+        """() => ({
+          plate: document.querySelector('[data-plate]').getAttribute('src'),
+          count: document.body.dataset.garmentCount,
+          canvas: !document.getElementById('rack').hidden,
+          lookbook: document.querySelectorAll('.shop-lookbook, .shop-card').length
+        })"""
+    )
+    if "proshop-rack-room.jpg" not in (shop["plate"] or ""):
+        raise AssertionError(f"{name} pro shop plate wrong: {shop}")
+    if shop["count"] != "8" or not shop["canvas"] or shop["lookbook"]:
+        raise AssertionError(f"{name} pro shop rack incomplete: {shop}")
+    shot(page, f"{prefix}_proshop_idle.png")
+
+    rack = page.locator("#rack")
+    box = rack.bounding_box()
+    page.mouse.move(box["x"] + box["width"] * 0.42, box["y"] + box["height"] * 0.48)
     page.mouse.down()
-    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] * 0.18, steps=8)
+    page.mouse.move(box["x"] + box["width"] * 0.52, box["y"] + box["height"] * 0.48, steps=12)
+    page.wait_for_timeout(180)
+    shot(page, f"{prefix}_proshop_slide.png")
     page.mouse.up()
-    page.wait_for_timeout(200)
-    after_level = float(page.locator(".fader[data-channel='humble']").get_attribute("data-level"))
-    if after_level < 0.7:
-        raise AssertionError(f"{name} board drag did not raise fader: {after_level}")
-    overlap = page.evaluate(
-        """() => {
-          const drawer = document.getElementById('drawer').getBoundingClientRect();
-          const bank = document.querySelector('.fader-bank').getBoundingClientRect();
-          const vu = document.querySelector('.vu-bridge').getBoundingClientRect();
-          const hits = (a, b) => !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
-          const cs = getComputedStyle(document.getElementById('drawer'));
-          return {
-            faders: hits(drawer, bank),
-            vu: hits(drawer, vu),
-            z: Number(cs.zIndex),
-            bankZ: Number(getComputedStyle(document.querySelector('.interact')).zIndex),
-            bg: cs.backgroundColor
-          };
-        }"""
-    )
-    if overlap["faders"] or overlap["vu"]:
-        raise AssertionError(f"{name} board drawer overlaps console: {overlap}")
-    if overlap["z"] <= overlap["bankZ"]:
-        raise AssertionError(f"{name} board drawer z-index is not above faders: {overlap}")
-    if save_named:
-        shot(page, f"{prefix}_board_active.png")
-    page.click("#back")
-    wait_ready(page, "atrium")
+    page.wait_for_timeout(320)
 
-    # THE VAULT: click era, open 2018 drive, swipe eras
-    page.click("[data-hotspot='vault']")
-    wait_ready(page, "vault")
-    page.wait_for_timeout(300)
-    target_era = page.evaluate(
-        """() => {
-          const current = document.body.dataset.era;
-          for (const el of document.querySelectorAll('.vault-node')) {
-            const r = el.getBoundingClientRect();
-            const x = Math.min(innerWidth - 8, Math.max(8, r.left + r.width / 2));
-            const y = r.top + r.height / 2;
-            if (r.right < 8 || r.left > innerWidth - 8 || y < 10 || y > innerHeight - 10) continue;
-            const hit = document.elementFromPoint(x, y);
-            if (hit && hit.closest('.vault-node') && el.dataset.era !== current) return el.dataset.era;
-          }
-          return null;
-        }"""
-    )
-    if not target_era:
-        raise AssertionError(f"{name} vault has no hittable alternate era")
-    page.click(f".vault-node[data-era='{target_era}']")
+    page.mouse.move(box["x"] + box["width"] * 0.42, box["y"] + box["height"] * 0.48)
+    page.mouse.down()
+    page.mouse.move(box["x"] + box["width"] * 0.42, box["y"] + box["height"] * 0.62, steps=10)
+    page.mouse.up()
+    page.wait_for_timeout(420)
+    inspected = page.evaluate("() => document.body.dataset.inspect")
+    if inspected != "garment":
+        page.mouse.click(box["x"] + box["width"] * 0.42, box["y"] + box["height"] * 0.5)
+        page.wait_for_timeout(420)
+        inspected = page.evaluate("() => document.body.dataset.inspect")
+    if inspected != "garment":
+        raise AssertionError(f"{name} pro shop inspect failed: {inspected}")
+    if page.locator("#caption").is_hidden():
+        raise AssertionError(f"{name} inspect caption missing")
+    shot(page, f"{prefix}_proshop_inspect.png")
+    page.keyboard.press("Escape")
     page.wait_for_timeout(200)
-    if page.evaluate("() => document.body.dataset.era") != target_era:
-        raise AssertionError(f"{name} vault click did not open {target_era}")
-    if not page.locator("#drawer h2").inner_text().strip():
-        raise AssertionError(f"{name} vault drawer did not show era details")
-    page.click(".pedestal-hit")
-    page.wait_for_timeout(200)
-    if page.evaluate("() => document.body.dataset.era") != "drive":
-        raise AssertionError(f"{name} vault pedestal did not open 2018 drive")
-    if "hard drive" not in page.locator("#drawer h2").inner_text().lower():
-        raise AssertionError(f"{name} vault drawer did not show hard drive")
-    before_era = page.evaluate("() => document.body.dataset.era")
-    swipe(page, page.locator(".vault-timeline"), -90)
-    page.wait_for_timeout(250)
-    after_swipe = page.evaluate("() => document.body.dataset.era")
-    assert_changed(before_era, after_swipe, f"{name} vault swipe")
-    if save_named:
-        shot(page, f"{prefix}_vault_active.png")
-    page.click("#back")
-    wait_ready(page, "atrium")
 
-    # THE PRO SHOP: click garment, switch colorway, swipe lookbook, inspect counter
-    page.click("[data-hotspot='proshop']")
-    wait_ready(page, "proshop")
-    page.wait_for_timeout(300)
-    polo_hit = hit_label(page, ".shop-card[data-group='polo']")
-    if not polo_hit.get("product"):
-        target_group = page.evaluate(
-            """() => {
-              for (const el of document.querySelectorAll('.shop-card')) {
-                const r = el.getBoundingClientRect();
-                const x = r.left + r.width / 2;
-                const y = r.top + r.height / 2;
-                if (x < 10 || x > innerWidth - 10) continue;
-                const hit = document.elementFromPoint(x, y);
-                if (hit && hit.closest('.shop-card')) return el.dataset.group;
-              }
-              return null;
-            }"""
-        )
-        if not target_group:
-            raise AssertionError(f"{name} pro shop card blocked: {polo_hit}")
-        page.click(f".shop-card[data-group='{target_group}']")
-    else:
-        page.click(".shop-card[data-group='polo']")
-    page.wait_for_timeout(200)
-    clicked_product = page.evaluate("() => document.body.dataset.product")
-    if not clicked_product:
-        raise AssertionError(f"{name} pro shop click did not select a garment")
-    white = page.locator(".colorway[data-product='polo-white']")
-    if white.count() and clicked_product in ("polo-black", "polo-white"):
-        white.click()
-        page.wait_for_timeout(200)
-        if page.evaluate("() => document.body.dataset.product") != "polo-white":
-            raise AssertionError(f"{name} pro shop colorway did not switch to white")
-    before_product = page.evaluate("() => document.body.dataset.product")
-    swipe(page, page.locator(".shop-lookbook"), -110)
-    page.wait_for_timeout(250)
-    after_product = page.evaluate("() => document.body.dataset.product")
-    assert_changed(before_product, after_product, f"{name} pro shop swipe")
-    page.click(".counter-hit")
-    page.wait_for_timeout(200)
-    product = page.evaluate("() => document.body.dataset.product")
-    if product != "hard-drive":
-        raise AssertionError(f"{name} counter did not inspect MWM hard drive tee: {product}")
-    coverage = page.evaluate(
+    enter_room(page, "vault")
+    page.wait_for_timeout(400)
+    vault = page.evaluate(
+        """() => ({
+          plate: document.querySelector('[data-plate]').getAttribute('src'),
+          covers: [...document.querySelectorAll('.shop-cover')].filter(el => el.style.display !== 'none').length,
+          edge: Boolean(document.querySelector('img.shop-edge')),
+          bins: document.querySelectorAll('.shop-bin').length,
+          drive: Boolean(document.querySelector("[data-hotspot='hard-drive-2018']")),
+          gLeft: Boolean(document.querySelector("[data-hotspot='grammy-wall-left']")),
+          gRight: Boolean(document.querySelector("[data-hotspot='grammy-wall-right']")),
+          timeline: document.querySelectorAll('.vault-timeline').length
+        })"""
+    )
+    expect = 3 if name == "390" else 5
+    if "vault-archive-room.jpg" not in (vault["plate"] or ""):
+        raise AssertionError(f"{name} vault plate wrong: {vault}")
+    if vault["covers"] != expect or not vault["edge"] or vault["timeline"]:
+        raise AssertionError(f"{name} vault crate incomplete: {vault}")
+    if not (vault["drive"] and vault["gLeft"] and vault["gRight"]):
+        raise AssertionError(f"{name} vault trophy hotspots missing: {vault}")
+    shot(page, f"{prefix}_vault_idle.png")
+
+    cover = page.locator(".shop-cover").nth(1)
+    cbox = cover.bounding_box()
+    if not cbox:
+        raise AssertionError(f"{name} vault cover not hittable")
+    rest_top = cbox["y"]
+    page.mouse.move(cbox["x"] + cbox["width"] / 2, cbox["y"] + cbox["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(cbox["x"] + cbox["width"] / 2, cbox["y"] + cbox["height"] / 2 - 78, steps=10)
+    page.wait_for_timeout(180)
+    lifted_top = page.evaluate(
         """() => {
-          const plate = document.querySelector('[data-plate]');
-          const video = document.querySelector('.reel.is-on');
-          const media = (video && getComputedStyle(video).opacity !== '0') ? video : plate;
-          const r = media.getBoundingClientRect();
-          const stage = document.getElementById('stage');
-          return {
-            left: r.left,
-            right: r.right,
-            width: innerWidth,
-            stageScroll: stage.scrollLeft,
-            frameLeft: document.getElementById('frame').getBoundingClientRect().left
-          };
+          const open = [...document.querySelectorAll('.shop-cover')].find(el => el.classList.contains('is-lifted') || el.classList.contains('is-open'));
+          return open ? open.getBoundingClientRect().top : null;
         }"""
     )
-    if coverage["left"] > 0.5 or coverage["right"] < coverage["width"] - 0.5 or coverage["stageScroll"] or coverage["frameLeft"] < -0.5:
-        raise AssertionError(f"{name} pro shop media does not cover viewport: {coverage}")
-    if save_named:
-        shot(page, f"{prefix}_proshop_active.png")
+    if lifted_top is None or lifted_top > rest_top - 24:
+        raise AssertionError(f"{name} vault mid-lift did not raise the sleeve: {lifted_top} from {rest_top}")
+    shot(page, f"{prefix}_vault_lift.png")
+    page.mouse.up()
+    page.wait_for_timeout(700)
+    shot(page, f"{prefix}_vault_open.png")
+    mode = page.evaluate("() => document.body.dataset.vaultMode")
+    if mode not in ("open", "lift", "handoff"):
+        raise AssertionError(f"{name} vault did not open: {mode}")
+
+    other = page.locator(".shop-cover").nth(0)
+    obox = other.bounding_box()
+    if obox:
+        page.mouse.click(obox["x"] + obox["width"] / 2, obox["y"] + min(obox["height"] * 0.28, 36))
+        page.wait_for_timeout(140)
+        handoff = page.evaluate("() => document.body.dataset.vaultMode")
+        if handoff not in ("handoff", "lift", "open"):
+            raise AssertionError(f"{name} vault handoff failed: {handoff}")
+        shot(page, f"{prefix}_vault_handoff.png")
+        page.wait_for_timeout(500)
 
     page.keyboard.press("Escape")
-    page.wait_for_timeout(150)
-    page.click("#back")
-    wait_ready(page, "atrium")
-    page.go_back()
-    wait_ready(page, "exterior")
+    page.wait_for_timeout(250)
+    drive = page.locator("[data-hotspot='hard-drive-2018']")
+    box = drive.bounding_box()
+    if not box or box["x"] > size["width"] - 8 or box["x"] + box["width"] < 8:
+        page.mouse.move(size["width"] * 0.7, size["height"] * 0.35)
+        page.mouse.down()
+        page.mouse.move(size["width"] * 0.2, size["height"] * 0.35, steps=12)
+        page.mouse.up()
+        page.wait_for_timeout(200)
+        box = drive.bounding_box()
+    if not box:
+        raise AssertionError(f"{name} hard drive hotspot missing after pan")
+    page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    page.wait_for_timeout(200)
+    title = page.locator(".caption-title").inner_text()
+    if "hard drive" not in title.lower():
+        raise AssertionError(f"{name} hard drive caption missing: {title}")
+    drive_path = shot(page, f"{prefix}_vault_drive.png")
+    if blue_wash(drive_path, size):
+        raise AssertionError(f"{name} vault crate lip washed blue after pan")
+    assert_no_side_panels(page, f"{name} vault")
 
     page.goto(BASE + "/walkthrough/", wait_until="networkidle")
-    if save_named:
-        shot(page, f"{prefix}_walkthrough.png")
-    leak = page.goto(BASE + "/", wait_until="domcontentloaded")
+    shot(page, f"{prefix}_walkthrough.png")
     body = page.content()
-    if "Gil Marketing" in body:
+    if "Control Room A" not in body or "board-mike-desktop.jpg" not in body:
+        raise AssertionError(f"{name} walkthrough missing Pass 3 rooms")
+
+    leak = page.goto(BASE + "/", wait_until="domcontentloaded")
+    if "Gil Marketing" in page.content():
         raise AssertionError("agency copy leaked onto /")
 
     real_errors = [
