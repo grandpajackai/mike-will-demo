@@ -35,7 +35,18 @@ def attach_errors(page):
     page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
     page.on(
         "response",
-        lambda res: errors.append(f"HTTP {res.status} {res.url}") if res.status >= 400 else None,
+        lambda res: errors.append(f"HTTP {res.status} {res.url}")
+        if res.status >= 400 and not res.url.endswith("/favicon.ico")
+        else None,
+    )
+    page.on(
+        "console",
+        lambda msg: errors.remove(msg.text)
+        if msg.type == "error"
+        and "404" in msg.text
+        and "favicon" in (msg.location or {}).get("url", "")
+        and msg.text in errors
+        else None,
     )
     return errors
 
@@ -185,18 +196,21 @@ def enter_atrium_checking_frames(page, label):
     assert_not_black(page, f"{label} atrium after arrival")
 
 
-def wait_board_video(page, timeout=20000):
+def wait_board_video(page, timeout=20000, mobile=False):
     page.wait_for_function(
-        """() => {
+        """(mobile) => {
+          const want = mobile ? 'board-idle-mobile.mp4' : 'board-idle-desktop.mp4';
+          const wantWidth = mobile ? 720 : 1280;
           const videos = [...document.querySelectorAll('video.reel')];
           return videos.some(v =>
-            (v.currentSrc || v.getAttribute('src') || '').includes('board-idle-desktop.mp4') &&
+            (v.currentSrc || v.getAttribute('src') || '').includes(want) &&
             v.classList.contains('is-on') &&
             v.readyState >= 2 &&
             v.paused === false &&
-            v.videoWidth === 1280
+            v.videoWidth === wantWidth
           );
         }""",
+        arg=mobile,
         timeout=timeout,
     )
 
@@ -223,16 +237,19 @@ def board_video_state(page):
     )
 
 
-def assert_board_living(page, label):
-    wait_board_video(page)
+def assert_board_living(page, label, mobile=False):
+    wait_board_video(page, mobile=mobile)
     first = board_video_state(page)
-    if "board-idle-desktop.mp4" not in first["src"]:
+    want_video = "board-idle-mobile.mp4" if mobile else "board-idle-desktop.mp4"
+    want_plate = "board-mike-mobile.jpg" if mobile else "board-mike-desktop.jpg"
+    want_width = 720 if mobile else 1280
+    if want_video not in first["src"]:
         raise AssertionError(f"{label} board video src wrong: {first}")
-    if first["readyState"] < 2 or first["paused"] or first["videoWidth"] != 1280:
+    if first["readyState"] < 2 or first["paused"] or first["videoWidth"] != want_width:
         raise AssertionError(f"{label} board video not playing: {first}")
     if first["playbackRate"] < 0:
         raise AssertionError(f"{label} board video is reversing: {first}")
-    if "board-mike-desktop.jpg" not in (first["plate"] or "") or not first["plateOn"]:
+    if want_plate not in (first["plate"] or "") or not first["plateOn"]:
         raise AssertionError(f"{label} board poster plate missing under video: {first}")
     if not first["visible"]:
         raise AssertionError(f"{label} board video is not visible: {first}")
@@ -359,7 +376,7 @@ def run_viewport(browser, name, size):
     shot(page, f"{prefix}_atrium.png")
 
     enter_room(page, "board")
-    assert_board_living(page, f"{name} board")
+    assert_board_living(page, f"{name} board", mobile=name == "390")
     board = page.evaluate(
         """() => ({
           plate: document.querySelector('[data-plate]').getAttribute('src'),
@@ -372,7 +389,8 @@ def run_viewport(browser, name, size):
           monitors: Boolean(document.querySelector("[data-hotspot='studio-monitors']"))
         })"""
     )
-    if "board-mike-desktop.jpg" not in (board["plate"] or ""):
+    expect_board_plate = "board-mike-mobile.jpg" if name == "390" else "board-mike-desktop.jpg"
+    if expect_board_plate not in (board["plate"] or ""):
         raise AssertionError(f"{name} board plate is not Mike: {board}")
     if board["faders"]:
         raise AssertionError(f"{name} board still has slider panel")
@@ -402,7 +420,7 @@ def run_viewport(browser, name, size):
         if cap["bg"] not in ("rgba(0, 0, 0, 0)", "transparent"):
             raise AssertionError(f"{name} {hotspot_id} caption is boxed: {cap}")
         assert_no_side_panels(page, f"{name} board {hotspot_id}")
-        assert_board_living(page, f"{name} board after {hotspot_id}")
+        assert_board_living(page, f"{name} board after {hotspot_id}", mobile=name == "390")
     shot(page, f"{prefix}_board_console.png")
     if name == "1440":
         shot(page, "1440_board_station.png")

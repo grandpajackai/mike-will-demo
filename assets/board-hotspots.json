@@ -6,7 +6,7 @@
     {
       "id": "mike-will",
       "label": "Mike WiLL Made-It",
-      "role": "Founder · EarDrummers · Atlanta, GA",
+      "role": "Founder \u00b7 EarDrummers \u00b7 Atlanta, GA",
       "headX": 0.605,
       "headY": 0.41,
       "center": {
@@ -29,7 +29,7 @@
     {
       "id": "ssl-console",
       "label": "SSL 4000 G+ Console",
-      "role": "Control Room A · Analog Mixing Board",
+      "role": "Control Room A \u00b7 Analog Mixing Board",
       "center": {
         "x": 420,
         "y": 635,
@@ -99,5 +99,108 @@
         "nh": 0.222
       }
     }
-  ]
+  ],
+  "mobile": {
+    "plate": "assets/board-mike-mobile.jpg",
+    "width": 720,
+    "height": 1280,
+    "hotspots": [
+      {
+        "id": "mike-will",
+        "label": "Mike WiLL Made-It",
+        "role": "Founder \u00b7 EarDrummers \u00b7 Atlanta, GA",
+        "headX": 0.5,
+        "headY": 0.4,
+        "center": {
+          "x": 380,
+          "y": 520,
+          "nx": 0.528,
+          "ny": 0.406
+        },
+        "bbox": {
+          "x": 170,
+          "y": 320,
+          "w": 430,
+          "h": 360,
+          "nx": 0.236,
+          "ny": 0.25,
+          "nw": 0.597,
+          "nh": 0.281
+        }
+      },
+      {
+        "id": "ssl-console",
+        "label": "SSL 4000 G+ Console",
+        "role": "Control Room A \u00b7 Analog Mixing Board",
+        "center": {
+          "x": 360,
+          "y": 800,
+          "nx": 0.5,
+          "ny": 0.625
+        },
+        "bbox": {
+          "x": 0,
+          "y": 690,
+          "w": 720,
+          "h": 240,
+          "nx": 0.0,
+          "ny": 0.539,
+          "nw": 1.0,
+          "nh": 0.188
+        }
+      },
+      {
+        "id": "plaque-wall",
+        "label": "RIAA Gold & Platinum Wall",
+        "role": "Chart-Topping Productions & Billboard #1s",
+        "center": {
+          "x": 665,
+          "y": 350,
+          "nx": 0.924,
+          "ny": 0.273
+        },
+        "bbox": {
+          "x": 610,
+          "y": 150,
+          "w": 110,
+          "h": 420,
+          "nx": 0.847,
+          "ny": 0.117,
+          "nw": 0.153,
+          "nh": 0.328
+        }
+      },
+      {
+        "id": "studio-monitors",
+        "label": "Main Studio Monitors",
+        "role": "Flush-Mounted Control Room A Acoustics",
+        "center": {
+          "x": 535,
+          "y": 370,
+          "nx": 0.743,
+          "ny": 0.289
+        },
+        "bbox": {
+          "x": 470,
+          "y": 275,
+          "w": 135,
+          "h": 195,
+          "nx": 0.653,
+          "ny": 0.215,
+          "nw": 0.188,
+          "nh": 0.152
+        },
+        "secondaryBbox": {
+          "x": 10,
+          "y": 285,
+          "w": 130,
+          "h": 190,
+          "nx": 0.014,
+          "ny": 0.223,
+          "nw": 0.181,
+          "nh": 0.148
+        }
+      }
+    ]
+  }
 }

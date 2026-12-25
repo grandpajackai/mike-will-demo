@@ -27,14 +27,15 @@ window.EARDRUMMERS = {
     exterior: { desktop: "assets/images/exterior-874-desktop.png", mobile: "assets/images/exterior-874-mobile.png" },
     exteriorOpen: { desktop: "assets/images/exterior-874-open-desktop.png", mobile: "assets/images/exterior-874-open-mobile.png" },
     atrium: { desktop: "assets/images/atrium-hub-desktop.png", mobile: "assets/images/atrium-hub-mobile.png" },
-    board: { desktop: "assets/board-mike-desktop.jpg", mobile: "assets/board-mike-desktop.jpg" },
+    board: { desktop: "assets/board-mike-desktop.jpg", mobile: "assets/board-mike-mobile.jpg" },
     vault: { desktop: "assets/vault-archive-room.jpg", mobile: "assets/vault-archive-room.jpg" },
     proshop: { desktop: "assets/proshop-rack-room.jpg", mobile: "assets/proshop-rack-room.jpg" }
   },
   videos: {
     arrival: "assets/video/arrival-walkin-desktop.mp4",
     idleAtrium: "assets/video/atrium-idle-desktop.mp4",
-    idleBoard: "assets/video/board-idle-desktop.mp4"
+    idleBoard: "assets/video/board-idle-desktop.mp4",
+    idleBoardMobile: "assets/video/board-idle-mobile.mp4"
   },
   garments: [
     {

@@ -32,7 +32,21 @@
   let rackGeom = null;
   let vaultGeom = null;
   let boardGeom = null;
-  let boardPan = 0.605;
+  let boardPan = 0.5;
+
+  function boardDefaultPan() {
+    return 0.5;
+  }
+
+  function boardIdleSrc() {
+    return state.mobile && DATA.videos.idleBoardMobile ? DATA.videos.idleBoardMobile : DATA.videos.idleBoard;
+  }
+
+  function activeBoardGeom() {
+    if (!boardGeom) return null;
+    if (state.mobile && boardGeom.mobile) return boardGeom.mobile;
+    return boardGeom;
+  }
   const audio = { ctx: null, timer: 0 };
 
   function isMobile() {
@@ -201,7 +215,7 @@
     document.body.style.removeProperty("--board-x");
     document.body.style.removeProperty("--board-y");
     document.body.dataset.boardPanning = "";
-    boardPan = state.mobile ? 0.605 : 0.5;
+    boardPan = boardDefaultPan();
     if (rack) rack.stop();
     if (vault) vault.destroy();
     stopPulse();
@@ -293,14 +307,14 @@
   }
 
   function renderBoard() {
-    if (!boardGeom) return;
-    boardGeom.hotspots.forEach((spot) => {
+    if (!activeBoardGeom()) return;
+    activeBoardGeom().hotspots.forEach((spot) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "board-hotspot";
       btn.dataset.hotspot = spot.id;
       btn.setAttribute("aria-label", spot.label);
-      placePlateBox(btn, spot.bbox, boardGeom.width, boardGeom.height);
+      placePlateBox(btn, spot.bbox, activeBoardGeom().width, activeBoardGeom().height);
       btn.addEventListener("click", () => {
         fadeHint();
         if (spot.id === "mike-will") {
@@ -334,7 +348,7 @@
       if (spot.secondaryBbox) {
         const extra = btn.cloneNode(true);
         extra.dataset.hotspot = spot.id + "-b";
-        placePlateBox(extra, spot.secondaryBbox, boardGeom.width, boardGeom.height);
+        placePlateBox(extra, spot.secondaryBbox, activeBoardGeom().width, activeBoardGeom().height);
         extra.addEventListener("click", () => btn.click());
         interactEl.appendChild(extra);
       }
@@ -422,13 +436,13 @@
         if (btn) placeBox(btn, spots[id]);
       });
     }
-    if (state.scene === "board" && boardGeom) {
-      boardGeom.hotspots.forEach((spot) => {
+    if (state.scene === "board" && activeBoardGeom()) {
+      activeBoardGeom().hotspots.forEach((spot) => {
         const btn = interactEl.querySelector("[data-hotspot='" + spot.id + "']");
-        if (btn) placePlateBox(btn, spot.bbox, boardGeom.width, boardGeom.height);
+        if (btn) placePlateBox(btn, spot.bbox, activeBoardGeom().width, activeBoardGeom().height);
         if (spot.secondaryBbox) {
           const extra = interactEl.querySelector("[data-hotspot='" + spot.id + "-b']");
-          if (extra) placePlateBox(extra, spot.secondaryBbox, boardGeom.width, boardGeom.height);
+          if (extra) placePlateBox(extra, spot.secondaryBbox, activeBoardGeom().width, activeBoardGeom().height);
         }
       });
     }
@@ -451,13 +465,13 @@
     if (!options.silentHistory) writeHistory(scene, Boolean(options.replace));
     const plate = plateFor(scene);
     if (scene === "board" && state.mobile) {
-      boardPan = 0.605;
-      document.body.style.setProperty("--board-x", "60.5%");
+      boardPan = boardDefaultPan();
+      document.body.style.setProperty("--board-x", boardDefaultPan() * 100 + "%");
       document.body.style.setProperty("--board-y", "46%");
     }
     if (scene === "board") {
       try {
-        await engine.startIdle(DATA.videos.idleBoard, plate);
+        await engine.startIdle(boardIdleSrc(), plate);
       } catch (err) {
         await engine.showPlateScene(plate);
       }
@@ -550,7 +564,7 @@
     let tracking = false;
     let vaultPan = 0.42;
     let vaultPanStart = 0.42;
-    let boardPanStart = 0.605;
+    let boardPanStart = 0.5;
     let suppressClick = false;
     stage.addEventListener("pointerdown", (event) => {
       const boardHotspot = event.target.closest(".board-hotspot");
@@ -638,11 +652,11 @@
       const img = new Image();
       img.src = state.mobile ? pack.mobile : pack.desktop;
     });
-    if (DATA.videos.idleBoard) {
+    if (boardIdleSrc()) {
       const idle = document.createElement("video");
       idle.muted = true;
       idle.preload = "auto";
-      idle.src = DATA.videos.idleBoard;
+      idle.src = boardIdleSrc();
     }
     DATA.garments.forEach((item) => {
       const img = new Image();
