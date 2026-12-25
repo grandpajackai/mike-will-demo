@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Playwright QA for Pass 3 @ 874 rooms."""
+"""Playwright QA for Pass 4 @ 874 Control Room A living video."""
 
 from __future__ import annotations
 
@@ -67,22 +67,155 @@ def assert_no_side_panels(page, label):
         raise AssertionError(f"{label} still has side panels or boxed caption: {found}")
 
 
-def assert_not_black(page, label):
-    sample = page.evaluate(
-        """() => {
+def sample_media(page, selector):
+    return page.evaluate(
+        """(selector) => {
+          const el = document.querySelector(selector);
+          if (!el) return 0;
           const c = document.createElement('canvas');
           c.width = 32; c.height = 18;
           const ctx = c.getContext('2d');
-          const plate = document.querySelector('[data-plate]');
-          ctx.drawImage(plate, 0, 0, 32, 18);
+          ctx.drawImage(el, 0, 0, 32, 18);
           const data = ctx.getImageData(0, 0, 32, 18).data;
           let sum = 0;
           for (let i = 0; i < data.length; i += 4) sum += data[i] + data[i+1] + data[i+2];
           return sum / (32 * 18);
-        }"""
+        }""",
+        selector,
     )
+
+
+def assert_not_black(page, label):
+    sample = sample_media(page, "[data-plate]")
     if sample < 8:
         raise AssertionError(f"{label} plate looks like a black frame: {sample}")
+    live = page.evaluate(
+        """() => {
+          const videos = [...document.querySelectorAll('video.reel.is-on')];
+          return videos.map(v => v.getAttribute('src') || v.currentSrc || '');
+        }"""
+    )
+    if live:
+        video_sample = sample_media(page, "video.reel.is-on")
+        if video_sample < 8:
+            raise AssertionError(f"{label} living video looks like a black frame: {video_sample}")
+
+
+def wait_board_video(page, timeout=20000):
+    page.wait_for_function(
+        """() => {
+          const videos = [...document.querySelectorAll('video.reel')];
+          return videos.some(v =>
+            (v.currentSrc || v.getAttribute('src') || '').includes('board-idle-desktop.mp4') &&
+            v.classList.contains('is-on') &&
+            v.readyState >= 2 &&
+            v.paused === false &&
+            v.videoWidth === 1280
+          );
+        }""",
+        timeout=timeout,
+    )
+
+
+def board_video_state(page):
+    return page.evaluate(
+        """() => {
+          const videos = [...document.querySelectorAll('video.reel')];
+          const live = videos.find(v => v.classList.contains('is-on')) || videos[0];
+          const plate = document.querySelector('[data-plate]');
+          return {
+            src: live ? (live.currentSrc || live.getAttribute('src') || '') : '',
+            readyState: live ? live.readyState : 0,
+            paused: live ? live.paused : true,
+            videoWidth: live ? live.videoWidth : 0,
+            currentTime: live ? live.currentTime : 0,
+            playbackRate: live ? live.playbackRate : 0,
+            loop: live ? live.loop : null,
+            visible: Boolean(live && live.classList.contains('is-on') && getComputedStyle(live).opacity !== '0'),
+            plate: plate ? plate.getAttribute('src') : '',
+            plateOn: Boolean(plate && plate.classList.contains('is-on'))
+          };
+        }"""
+    )
+
+
+def assert_board_living(page, label):
+    wait_board_video(page)
+    first = board_video_state(page)
+    if "board-idle-desktop.mp4" not in first["src"]:
+        raise AssertionError(f"{label} board video src wrong: {first}")
+    if first["readyState"] < 2 or first["paused"] or first["videoWidth"] != 1280:
+        raise AssertionError(f"{label} board video not playing: {first}")
+    if first["playbackRate"] < 0:
+        raise AssertionError(f"{label} board video is reversing: {first}")
+    if "board-mike-desktop.jpg" not in (first["plate"] or "") or not first["plateOn"]:
+        raise AssertionError(f"{label} board poster plate missing under video: {first}")
+    if not first["visible"]:
+        raise AssertionError(f"{label} board video is not visible: {first}")
+    page.wait_for_timeout(700)
+    second = board_video_state(page)
+    advanced = second["currentTime"] > first["currentTime"] + 0.12
+    wrapped = first["currentTime"] > 4.4 and second["currentTime"] < 1.6
+    if not (advanced or wrapped):
+        raise AssertionError(f"{label} board video currentTime not advancing: {first} -> {second}")
+    if second["paused"] or second["readyState"] < 2:
+        raise AssertionError(f"{label} board video stopped: {second}")
+    assert_not_black(page, label)
+
+
+def visible_click_point(box, size):
+    if not box:
+        return None
+    left = max(box["x"], 8)
+    right = min(box["x"] + box["width"], size["width"] - 8)
+    top = max(box["y"], 8)
+    bottom = min(box["y"] + box["height"], size["height"] - 8)
+    if right - left < 10 or bottom - top < 10:
+        return None
+    return (left + right) / 2, (top + bottom) / 2
+
+
+def hotspot_on_screen(box, size):
+    return visible_click_point(box, size) is not None
+
+
+def pan_board_toward(page, hotspot_id, size):
+    box = page.locator(f"[data-hotspot='{hotspot_id}']").bounding_box()
+    if hotspot_on_screen(box, size):
+        return
+    start_x = size["width"] * 0.5
+    start_y = size["height"] * 0.28
+    target_x = size["width"] * (0.12 if box and box["x"] > size["width"] / 2 else 0.88)
+    page.mouse.move(start_x, start_y)
+    page.mouse.down()
+    page.mouse.move(target_x, start_y, steps=14)
+    page.mouse.up()
+    page.wait_for_timeout(180)
+
+
+def click_hotspot(page, hotspot_id, size=None):
+    if size:
+        pan_board_toward(page, hotspot_id, size)
+        pan_board_toward(page, hotspot_id, size)
+    viewport = size or {"width": 10000, "height": 10000}
+    box = page.locator(f"[data-hotspot='{hotspot_id}']").bounding_box()
+    point = visible_click_point(box, viewport)
+    if not point:
+        raise AssertionError(f"hotspot {hotspot_id} is not hittable: {box}")
+    page.mouse.click(point[0], point[1])
+    page.wait_for_timeout(220)
+
+
+def caption_text(page):
+    return page.evaluate(
+        """() => ({
+          hidden: document.getElementById('caption').hidden,
+          eyebrow: document.querySelector('.caption-eyebrow')?.textContent || '',
+          title: document.querySelector('.caption-title')?.textContent || '',
+          secondary: document.querySelector('.caption-secondary')?.textContent || '',
+          bg: getComputedStyle(document.getElementById('caption')).backgroundColor
+        })"""
+    )
 
 
 def blue_wash(path, size):
@@ -131,14 +264,17 @@ def run_viewport(browser, name, size):
     shot(page, f"{prefix}_atrium.png")
 
     enter_room(page, "board")
-    assert_not_black(page, f"{name} board")
+    assert_board_living(page, f"{name} board")
     board = page.evaluate(
         """() => ({
           plate: document.querySelector('[data-plate]').getAttribute('src'),
           faders: document.querySelectorAll('.fader, .fader-bank').length,
           caption: document.getElementById('caption').hidden,
           title: document.querySelector('.caption-title')?.textContent || '',
-          mike: Boolean(document.querySelector("[data-hotspot='mike-will']"))
+          mike: Boolean(document.querySelector("[data-hotspot='mike-will']")),
+          ssl: Boolean(document.querySelector("[data-hotspot='ssl-console']")),
+          plaques: Boolean(document.querySelector("[data-hotspot='plaque-wall']")),
+          monitors: Boolean(document.querySelector("[data-hotspot='studio-monitors']"))
         })"""
     )
     if "board-mike-desktop.jpg" not in (board["plate"] or ""):
@@ -147,13 +283,34 @@ def run_viewport(browser, name, size):
         raise AssertionError(f"{name} board still has slider panel")
     if board["caption"] or "Mike" not in board["title"]:
         raise AssertionError(f"{name} board caption missing: {board}")
-    if not board["mike"]:
-        raise AssertionError(f"{name} board missing Mike hotspot")
+    if not (board["mike"] and board["ssl"] and board["plaques"] and board["monitors"]):
+        raise AssertionError(f"{name} board missing studio hotspots: {board}")
     assert_no_side_panels(page, f"{name} board")
     shot(page, f"{prefix}_board.png")
-    page.click("[data-hotspot='ssl-console']")
-    page.wait_for_timeout(200)
+    if name == "1440":
+        shot(page, "1440_board_living.png")
+    if name == "390":
+        shot(page, "390_board_living.png")
+
+    stations = [
+        ("mike-will", "Mike WiLL Made-It"),
+        ("ssl-console", "HUMBLE."),
+        ("plaque-wall", "plaque wall"),
+        ("studio-monitors", "Main monitors"),
+    ]
+    for hotspot_id, expected in stations:
+        click_hotspot(page, hotspot_id, size)
+        cap = caption_text(page)
+        haystack = (cap["title"] + " " + cap["eyebrow"] + " " + cap["secondary"]).lower()
+        if cap["hidden"] or expected.lower() not in haystack:
+            raise AssertionError(f"{name} {hotspot_id} caption mismatch: {cap}")
+        if cap["bg"] not in ("rgba(0, 0, 0, 0)", "transparent"):
+            raise AssertionError(f"{name} {hotspot_id} caption is boxed: {cap}")
+        assert_no_side_panels(page, f"{name} board {hotspot_id}")
+        assert_board_living(page, f"{name} board after {hotspot_id}")
     shot(page, f"{prefix}_board_console.png")
+    if name == "1440":
+        shot(page, "1440_board_station.png")
 
     enter_room(page, "proshop")
     page.wait_for_timeout(500)
@@ -280,6 +437,21 @@ def run_viewport(browser, name, size):
     if blue_wash(drive_path, size):
         raise AssertionError(f"{name} vault crate lip washed blue after pan")
     assert_no_side_panels(page, f"{name} vault")
+
+    page.click("#back")
+    wait_ready(page, "atrium")
+    page.wait_for_timeout(250)
+    atrium = page.evaluate(
+        """() => ({
+          scene: document.body.dataset.scene,
+          board: Boolean(document.querySelector("[data-hotspot='board']")),
+          vault: Boolean(document.querySelector("[data-hotspot='vault']")),
+          proshop: Boolean(document.querySelector("[data-hotspot='proshop']"))
+        })"""
+    )
+    if atrium["scene"] != "atrium" or not (atrium["board"] and atrium["vault"] and atrium["proshop"]):
+        raise AssertionError(f"{name} back navigation to atrium failed: {atrium}")
+    shot(page, f"{prefix}_atrium_return.png")
 
     page.goto(BASE + "/walkthrough/", wait_until="networkidle")
     shot(page, f"{prefix}_walkthrough.png")

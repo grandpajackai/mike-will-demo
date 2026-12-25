@@ -187,6 +187,7 @@
     async prepare(video, src, loop) {
       video.classList.remove("is-on", "is-front");
       video.loop = Boolean(loop);
+      video.playbackRate = 1;
       if (video.getAttribute("src") !== src) {
         video.src = src;
         video.load();
@@ -269,15 +270,25 @@
     async startIdle(src, plateSrc) {
       const gen = ++this.gen;
       const token = ++this.loopToken;
-      if (plateSrc) await this.setPlate(plateSrc);
-      if (this.stale(gen) || token !== this.loopToken) return;
-      this.plate.classList.add("is-on");
-      const incoming = this.mode === "video" ? this.idle : this.live;
-      await this.prepare(incoming, src, false);
-      if (this.stale(gen) || token !== this.loopToken) return;
-      await this.dissolveTo(incoming, gen);
-      if (this.stale(gen) || token !== this.loopToken) return;
-      this.watchLoop(incoming, src, token, gen);
+      try {
+        if (plateSrc) await this.setPlate(plateSrc);
+        if (this.stale(gen) || token !== this.loopToken) return;
+        this.plate.classList.add("is-on");
+        const incoming = this.mode === "video" ? this.idle : this.live;
+        await this.prepare(incoming, src, false);
+        if (this.stale(gen) || token !== this.loopToken) return;
+        incoming.playbackRate = 1;
+        await this.dissolveTo(incoming, gen);
+        if (this.stale(gen) || token !== this.loopToken) return;
+        this.plate.classList.add("is-on");
+        this.watchLoop(incoming, src, token, gen);
+      } catch (err) {
+        if (this.stale(gen) || token !== this.loopToken) return;
+        this.videos.forEach((video) => this.hideVideo(video));
+        this.plate.classList.add("is-on");
+        this.mode = "plate";
+        throw err;
+      }
     }
 
     watchLoop(video, src, token, gen) {
@@ -288,10 +299,13 @@
           try {
             await this.prepare(incoming, src, false);
             if (token !== this.loopToken || this.stale(gen)) return;
+            incoming.playbackRate = 1;
             await this.dissolveTo(incoming, gen);
+            this.plate.classList.add("is-on");
             this.watchLoop(incoming, src, token, gen);
           } catch (err) {
             video.loop = true;
+            video.playbackRate = 1;
             video.play().catch(() => {});
           }
           return;
