@@ -177,10 +177,14 @@
     }
 
     openQuad() {
-      const m = this.mediaFn();
-      const size = Math.min(m.width, m.height) * 0.46;
-      const cx = m.left + m.width * 0.5;
-      const cy = m.top + m.height * 0.46;
+      const viewW = this.layer.clientWidth || window.innerWidth;
+      const viewH = this.layer.clientHeight || window.innerHeight;
+      const isNarrow = viewW < 760 || viewW < viewH;
+      const size = isNarrow
+        ? Math.min(viewW * 0.78, viewH * 0.44)
+        : Math.min(viewW, viewH) * 0.46;
+      const cx = viewW * 0.5;
+      const cy = isNarrow ? viewH * 0.41 : viewH * 0.46;
       return {
         tl: { x: cx - size / 2, y: cy - size / 2 },
         tr: { x: cx + size / 2, y: cy - size / 2 },

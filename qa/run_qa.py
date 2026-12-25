@@ -603,9 +603,16 @@ def run_viewport(browser, name, size):
 def main():
     failures = []
     with sync_playwright() as p:
-        browser = p.chromium.launch(
-            headless=True, args=["--autoplay-policy=no-user-gesture-required"]
+        launch_kwargs = {
+            "headless": True,
+            "args": ["--autoplay-policy=no-user-gesture-required"],
+        }
+        chrome_bin = os.environ.get("PLAYWRIGHT_CHROME_PATH") or (
+            "/usr/bin/google-chrome" if os.path.exists("/usr/bin/google-chrome") else None
         )
+        if chrome_bin:
+            launch_kwargs["executable_path"] = chrome_bin
+        browser = p.chromium.launch(**launch_kwargs)
         for name, size in VIEWPORTS.items():
             try:
                 errors = run_viewport(browser, name, size)
