@@ -32,6 +32,7 @@
   let rackGeom = null;
   let vaultGeom = null;
   let boardGeom = null;
+  let boardPan = 0.605;
   const audio = { ctx: null, timer: 0 };
 
   function isMobile() {
@@ -43,8 +44,16 @@
     return state.mobile ? pack.mobile : pack.desktop;
   }
 
+  function framingMedia() {
+    if (engine.mode === "video" && engine.live && engine.live.classList.contains("is-on") && engine.live.videoWidth > 0) {
+      return engine.live;
+    }
+    return engine.plate;
+  }
+
   function objectPosition() {
-    const parts = String(getComputedStyle(engine.plate).objectPosition || "50% 50%").split(/\s+/);
+    const media = framingMedia();
+    const parts = String(getComputedStyle(media).objectPosition || "50% 50%").split(/\s+/);
     const parse = (value, fallback) => {
       if (!value) return fallback;
       if (value.endsWith("%")) return Math.min(1, Math.max(0, parseFloat(value) / 100));
@@ -54,9 +63,9 @@
   }
 
   function mediaRect() {
-    const plate = engine.plate;
-    const natW = plate.naturalWidth || 1280;
-    const natH = plate.naturalHeight || 720;
+    const media = framingMedia();
+    const natW = media.videoWidth || media.naturalWidth || 1280;
+    const natH = media.videoHeight || media.naturalHeight || 720;
     const vw = frame.clientWidth || window.innerWidth;
     const vh = frame.clientHeight || window.innerHeight;
     const scale = Math.max(vw / natW, vh / natH);
@@ -159,7 +168,7 @@
     viewAllBtn.hidden = state.scene !== "proshop";
     if (state.scene === "exterior") setHint("Swipe up or open the door");
     else if (state.scene === "atrium") setHint("Enter a doorway");
-    else if (state.scene === "board") setHint("Touch the room");
+    else if (state.scene === "board") setHint(state.mobile ? "Swipe or touch the room" : "Touch the room");
     else if (state.scene === "vault") setHint("Lift a sleeve");
     else if (state.scene === "proshop") setHint("Slide the rail");
     else setHint("");
@@ -191,6 +200,8 @@
     document.body.dataset.vaultMode = "";
     document.body.style.removeProperty("--board-x");
     document.body.style.removeProperty("--board-y");
+    document.body.dataset.boardPanning = "";
+    boardPan = state.mobile ? 0.605 : 0.5;
     if (rack) rack.stop();
     if (vault) vault.destroy();
     stopPulse();
@@ -295,6 +306,9 @@
         if (spot.id === "mike-will") {
           document.body.style.setProperty("--board-x", spot.headX * 100 + "%");
           document.body.style.setProperty("--board-y", spot.headY * 100 + "%");
+          boardPan = spot.headX;
+          placeSceneLayers();
+          window.setTimeout(placeSceneLayers, 540);
           showCaption({
             eyebrow: spot.role,
             title: "Mike WiLL Made-It",
@@ -436,7 +450,18 @@
     state.scene = scene;
     if (!options.silentHistory) writeHistory(scene, Boolean(options.replace));
     const plate = plateFor(scene);
-    if (!state.mobile && scene === "atrium") {
+    if (scene === "board" && state.mobile) {
+      boardPan = 0.605;
+      document.body.style.setProperty("--board-x", "60.5%");
+      document.body.style.setProperty("--board-y", "46%");
+    }
+    if (scene === "board") {
+      try {
+        await engine.startIdle(DATA.videos.idleBoard, plate);
+      } catch (err) {
+        await engine.showPlateScene(plate);
+      }
+    } else if (!state.mobile && scene === "atrium") {
       await engine.startIdle(DATA.videos.idleAtrium, plate);
     } else {
       await engine.showPlateScene(plate);
@@ -525,26 +550,42 @@
     let tracking = false;
     let vaultPan = 0.42;
     let vaultPanStart = 0.42;
+    let boardPanStart = 0.605;
+    let suppressClick = false;
     stage.addEventListener("pointerdown", (event) => {
-      if (event.target.closest("button, a, dialog, .collection, .caption, .shop-cover, .rack-canvas")) return;
+      const boardHotspot = event.target.closest(".board-hotspot");
+      const blocked = event.target.closest("button, a, dialog, .collection, .caption, .shop-cover, .rack-canvas");
+      if (blocked && !(state.mobile && state.scene === "board" && boardHotspot)) return;
       fadeHint();
       tracking = true;
+      suppressClick = false;
       startX = event.clientX;
       startY = event.clientY;
       vaultPanStart = vaultPan;
+      boardPanStart = boardPan;
     });
     stage.addEventListener("pointermove", (event) => {
-      if (!tracking || !state.mobile || state.scene !== "vault") return;
+      if (!tracking || !state.mobile) return;
       const dx = event.clientX - startX;
       const dy = event.clientY - startY;
       if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy)) return;
-      vaultPan = Math.max(0.28, Math.min(0.82, vaultPanStart - dx / window.innerWidth));
-      document.body.style.setProperty("--vault-pan", vaultPan * 100 + "%");
-      if (vault) vault.layout();
+      if (state.scene === "vault") {
+        vaultPan = Math.max(0.28, Math.min(0.82, vaultPanStart - dx / window.innerWidth));
+        document.body.style.setProperty("--vault-pan", vaultPan * 100 + "%");
+        if (vault) vault.layout();
+        return;
+      }
+      if (state.scene !== "board") return;
+      suppressClick = true;
+      document.body.dataset.boardPanning = "true";
+      boardPan = Math.max(0.18, Math.min(0.86, boardPanStart - dx / window.innerWidth));
+      document.body.style.setProperty("--board-x", boardPan * 100 + "%");
+      placeSceneLayers();
     });
     stage.addEventListener("pointerup", (event) => {
       if (!tracking) return;
       tracking = false;
+      document.body.dataset.boardPanning = "";
       const dx = event.clientX - startX;
       const dy = event.clientY - startY;
       if (state.scene === "exterior" && dy < -56 && Math.abs(dy) > Math.abs(dx)) {
@@ -553,6 +594,16 @@
       }
       lockStageScroll();
     });
+    stage.addEventListener(
+      "click",
+      (event) => {
+        if (!suppressClick) return;
+        suppressClick = false;
+        event.preventDefault();
+        event.stopPropagation();
+      },
+      true
+    );
   }
 
   function sceneFromLocation() {
@@ -587,6 +638,12 @@
       const img = new Image();
       img.src = state.mobile ? pack.mobile : pack.desktop;
     });
+    if (DATA.videos.idleBoard) {
+      const idle = document.createElement("video");
+      idle.muted = true;
+      idle.preload = "auto";
+      idle.src = DATA.videos.idleBoard;
+    }
     DATA.garments.forEach((item) => {
       const img = new Image();
       img.src = item.image;

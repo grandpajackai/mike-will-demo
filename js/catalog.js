@@ -33,7 +33,8 @@ window.EARDRUMMERS = {
   },
   videos: {
     arrival: "assets/video/arrival-walkin-desktop.mp4",
-    idleAtrium: "assets/video/atrium-idle-desktop.mp4"
+    idleAtrium: "assets/video/atrium-idle-desktop.mp4",
+    idleBoard: "assets/video/board-idle-desktop.mp4"
   },
   garments: [
     {

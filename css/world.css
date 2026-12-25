@@ -410,7 +410,8 @@ img {
 }
 
 body[data-scene="board"] .plate,
-body[data-scene="board"] .hold {
+body[data-scene="board"] .hold,
+body[data-scene="board"] .reel {
   object-position: var(--board-x, 50%) var(--board-y, 50%);
 }
 
@@ -453,8 +454,15 @@ body[data-viewport="mobile"][data-scene="vault"] .shop-edge {
 }
 
 body[data-viewport="mobile"][data-scene="board"] .plate,
-body[data-viewport="mobile"][data-scene="board"] .hold {
+body[data-viewport="mobile"][data-scene="board"] .hold,
+body[data-viewport="mobile"][data-scene="board"] .reel {
   object-position: var(--board-x, 60.5%) var(--board-y, 46%);
+}
+
+body[data-board-panning="true"] .plate,
+body[data-board-panning="true"] .hold,
+body[data-board-panning="true"] .reel {
+  transition: opacity 380ms ease, filter 420ms ease, transform 520ms ease;
 }
 
 @media (max-width: 680px) {
