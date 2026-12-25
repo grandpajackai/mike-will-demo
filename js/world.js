@@ -5,28 +5,34 @@
   const engine = new window.CinemaEngine(stage);
   const hotspotsEl = document.getElementById("hotspots");
   const interactEl = document.getElementById("interact");
-  const drawerEl = document.getElementById("drawer");
+  const rackCanvas = document.getElementById("rack");
+  const inspectCanvas = document.getElementById("inspect-canvas");
+  const vaultLayer = document.getElementById("vault-layer");
   const backBtn = document.getElementById("back");
-  const menuBtn = document.getElementById("menu-btn");
-  const menuEl = document.getElementById("menu");
-  const muteBtn = document.getElementById("mute-btn");
+  const viewAllBtn = document.getElementById("view-all");
+  const mwmBtn = document.getElementById("mwm");
+  const roomsDialog = document.getElementById("rooms");
+  const collectionEl = document.getElementById("collection");
+  const collectionGrid = document.getElementById("collection-grid");
+  const captionEl = document.getElementById("caption");
   const hintEl = document.getElementById("hint");
-  const stripEl = document.getElementById("strip");
 
   const state = {
     scene: "exterior",
     mobile: false,
     transitioning: false,
-    boardIndex: 5,
-    vaultIndex: 6,
-    shopIndex: 0,
-    fader: [0.42, 0.55, 0.72, 0.48, 0.63, 0.8],
-    drawerOpen: false
+    boardStory: 0,
+    hintGone: false
   };
 
   let navToken = 0;
   let ignorePop = false;
-  const audio = { ctx: null, muted: false };
+  let rack = null;
+  let vault = null;
+  let rackGeom = null;
+  let vaultGeom = null;
+  let boardGeom = null;
+  const audio = { ctx: null, timer: 0 };
 
   function isMobile() {
     return window.matchMedia("(max-width: 820px), (max-aspect-ratio: 1/1)").matches;
@@ -35,20 +41,6 @@
   function plateFor(scene) {
     const pack = DATA.plates[scene] || DATA.plates.exterior;
     return state.mobile ? pack.mobile : pack.desktop;
-  }
-
-  function idleFor(scene) {
-    return {
-      atrium: DATA.videos.idleAtrium,
-      board: DATA.videos.idleBoard,
-      vault: DATA.videos.idleVault,
-      proshop: DATA.videos.idleProshop
-    }[scene];
-  }
-
-  function zonePack(room) {
-    const pack = DATA.zones[room];
-    return pack[state.mobile ? "mobile" : "desktop"];
   }
 
   function objectPosition() {
@@ -63,8 +55,8 @@
 
   function mediaRect() {
     const plate = engine.plate;
-    const natW = plate.naturalWidth || (state.mobile ? 720 : 1280);
-    const natH = plate.naturalHeight || (state.mobile ? 1280 : 720);
+    const natW = plate.naturalWidth || 1280;
+    const natH = plate.naturalHeight || 720;
     const vw = frame.clientWidth || window.innerWidth;
     const vh = frame.clientHeight || window.innerHeight;
     const scale = Math.max(vw / natW, vh / natH);
@@ -84,29 +76,23 @@
       stage.scrollLeft = 0;
       stage.scrollTop = 0;
     }
-    if (frame.scrollLeft || frame.scrollTop) {
-      frame.scrollLeft = 0;
-      frame.scrollTop = 0;
-    }
     if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
   }
 
   function placeBox(el, box) {
     const rect = mediaRect();
-    const vw = frame.clientWidth || window.innerWidth;
-    const vh = frame.clientHeight || window.innerHeight;
-    let left = rect.left + (box.x / 100) * rect.width;
-    let top = rect.top + (box.y / 100) * rect.height;
-    let width = (box.width / 100) * rect.width;
-    let height = (box.height / 100) * rect.height;
-    const right = Math.min(vw, left + width);
-    const bottom = Math.min(vh, top + height);
-    left = Math.max(0, left);
-    top = Math.max(0, top);
-    el.style.left = left + "px";
-    el.style.top = top + "px";
-    el.style.width = Math.max(0, right - left) + "px";
-    el.style.height = Math.max(0, bottom - top) + "px";
+    el.style.left = rect.left + (box.x / 100) * rect.width + "px";
+    el.style.top = rect.top + (box.y / 100) * rect.height + "px";
+    el.style.width = (box.width / 100) * rect.width + "px";
+    el.style.height = (box.height / 100) * rect.height + "px";
+  }
+
+  function placePlateBox(el, bbox, plateW, plateH) {
+    const rect = mediaRect();
+    el.style.left = rect.left + (bbox.x / plateW) * rect.width + "px";
+    el.style.top = rect.top + (bbox.y / plateH) * rect.height + "px";
+    el.style.width = (bbox.w / plateW) * rect.width + "px";
+    el.style.height = (bbox.h / plateH) * rect.height + "px";
   }
 
   function layoutFrame() {
@@ -115,34 +101,67 @@
   }
 
   function setHint(text) {
+    if (state.hintGone) {
+      hintEl.hidden = true;
+      return;
+    }
     hintEl.textContent = text || "";
     hintEl.hidden = !text;
+    hintEl.classList.remove("is-gone");
   }
 
-  function syncBodyState() {
-    document.body.dataset.scene = state.scene;
-    document.body.dataset.era = DATA.vaultTimeline[state.vaultIndex].id;
-    document.body.dataset.product = DATA.products[state.shopIndex].id;
-    document.body.dataset.channel = DATA.boardChannels[state.boardIndex].id;
-    document.body.dataset.fader = String(Math.round(state.fader[state.boardIndex] * 100) / 100);
+  function fadeHint() {
+    if (state.hintGone) return;
+    state.hintGone = true;
+    hintEl.classList.add("is-gone");
+    setTimeout(() => {
+      hintEl.hidden = true;
+    }, 500);
+  }
+
+  function showCaption(pack) {
+    if (!pack) {
+      captionEl.hidden = true;
+      return;
+    }
+    captionEl.hidden = false;
+    captionEl.querySelector(".caption-eyebrow").textContent = pack.eyebrow || "";
+    captionEl.querySelector(".caption-title").textContent = pack.title || "";
+    captionEl.querySelector(".caption-secondary").textContent = pack.secondary || "";
+    const links = captionEl.querySelector(".caption-links");
+    links.innerHTML = "";
+    (pack.links || []).forEach((link) => {
+      if (link.href) {
+        const a = document.createElement("a");
+        a.href = link.href;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.textContent = link.label;
+        links.appendChild(a);
+      } else if (link.action) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = link.label;
+        b.addEventListener("click", link.action);
+        links.appendChild(b);
+      }
+    });
+  }
+
+  function roomCaption(scene) {
+    showCaption(DATA.roomCaptions[scene] || null);
   }
 
   function setChrome() {
-    syncBodyState();
-    const inRoom = ["board", "vault", "proshop"].includes(state.scene);
-    backBtn.hidden = state.scene === "exterior";
-    backBtn.textContent = inRoom ? "Back to Atrium" : "Back to 874";
-    muteBtn.hidden = state.scene !== "board";
-    muteBtn.textContent = audio.muted ? "Muted" : "Sound on";
-    muteBtn.setAttribute("aria-pressed", String(audio.muted));
-    stripEl.querySelectorAll("[data-go]").forEach((btn) => {
-      btn.classList.toggle("is-here", btn.dataset.go === state.scene);
-    });
-    if (state.scene === "exterior") setHint(state.mobile ? "Swipe up or open the door" : "Swipe up or open the door");
+    document.body.dataset.scene = state.scene;
+    const inWorld = state.scene !== "exterior";
+    backBtn.hidden = !inWorld;
+    viewAllBtn.hidden = state.scene !== "proshop";
+    if (state.scene === "exterior") setHint("Swipe up or open the door");
     else if (state.scene === "atrium") setHint("Enter a doorway");
-    else if (state.scene === "board") setHint("Ride a fader");
-    else if (state.scene === "vault") setHint("Swipe the archive");
-    else if (state.scene === "proshop") setHint("Slide the rack");
+    else if (state.scene === "board") setHint("Touch the room");
+    else if (state.scene === "vault") setHint("Lift a sleeve");
+    else if (state.scene === "proshop") setHint("Slide the rail");
     else setHint("");
   }
 
@@ -152,10 +171,9 @@
 
   function writeHistory(scene, replace) {
     const url = location.pathname + location.search + sceneHash(scene);
-    const payload = { scene: scene };
     ignorePop = true;
-    if (replace) history.replaceState(payload, "", url);
-    else history.pushState(payload, "", url);
+    if (replace) history.replaceState({ scene }, "", url);
+    else history.pushState({ scene }, "", url);
     setTimeout(() => {
       ignorePop = false;
     }, 0);
@@ -164,7 +182,18 @@
   function clearLayers() {
     hotspotsEl.innerHTML = "";
     interactEl.innerHTML = "";
-    closeDrawer();
+    collectionEl.hidden = true;
+    inspectCanvas.hidden = true;
+    rackCanvas.hidden = true;
+    vaultLayer.hidden = true;
+    document.body.dataset.inspect = "";
+    document.body.dataset.rackMode = "";
+    document.body.dataset.vaultMode = "";
+    document.body.style.removeProperty("--board-x");
+    document.body.style.removeProperty("--board-y");
+    if (rack) rack.stop();
+    if (vault) vault.destroy();
+    stopPulse();
   }
 
   function addHotspot(id, box, label, onActivate) {
@@ -176,36 +205,24 @@
     placeBox(btn, box);
     btn.addEventListener("click", (event) => {
       event.preventDefault();
+      fadeHint();
       onActivate();
     });
     hotspotsEl.appendChild(btn);
   }
 
-  function openDrawer(html) {
-    drawerEl.innerHTML = html;
-    drawerEl.hidden = false;
-    drawerEl.classList.add("is-open");
-    state.drawerOpen = true;
-    lockStageScroll();
-  }
-
-  function closeDrawer() {
-    drawerEl.classList.remove("is-open", "is-quiet");
-    drawerEl.hidden = true;
-    drawerEl.innerHTML = "";
-    state.drawerOpen = false;
-  }
-
   function renderExterior() {
     const spots = DATA.hotspots.exteriorArrival[state.mobile ? "mobile" : "desktop"];
     addHotspot("enter874", spots.enter874, "Enter 874", enterAtrium);
+    roomCaption("exterior");
   }
 
   function renderAtrium() {
     const spots = DATA.hotspots.atriumHub[state.mobile ? "mobile" : "desktop"];
-    addHotspot("board", spots.board, "Enter THE BOARD", () => enterRoom("board"));
-    addHotspot("vault", spots.vault, "Enter THE VAULT", () => enterRoom("vault"));
-    addHotspot("proshop", spots.proshop, "Enter THE PRO SHOP", () => enterRoom("proshop"));
+    addHotspot("board", spots.board, "Enter Control Room A", () => enterRoom("board"));
+    addHotspot("vault", spots.vault, "Enter The Vault", () => enterRoom("vault"));
+    addHotspot("proshop", spots.proshop, "Enter The Pro Shop", () => enterRoom("proshop"));
+    roomCaption("atrium");
   }
 
   function ensureAudio() {
@@ -216,500 +233,166 @@
     return audio.ctx;
   }
 
-  function pingChannel(index, level) {
-    if (audio.muted) return;
+  function stopPulse() {
+    if (audio.timer) {
+      clearInterval(audio.timer);
+      audio.timer = 0;
+    }
+  }
+
+  function pulseStory(story) {
+    stopPulse();
     const ctx = ensureAudio();
-    if (!ctx) return;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    const freqs = [196, 220, 247, 262, 294, 330];
-    osc.type = "triangle";
-    osc.frequency.value = freqs[index] || 220;
-    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    const now = ctx.currentTime;
-    gain.gain.exponentialRampToValueAtTime(0.035 + level * 0.07, now + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
-    osc.start(now);
-    osc.stop(now + 0.3);
+    if (!ctx || !story.bpm) return;
+    const interval = 60000 / story.bpm;
+    const beat = () => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = 92;
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      gain.gain.exponentialRampToValueAtTime(0.03, ctx.currentTime + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.12);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.14);
+    };
+    beat();
+    audio.timer = setInterval(beat, interval);
   }
 
-  function paintVu() {
-    interactEl.querySelectorAll(".vu-col").forEach((col, index) => {
-      const level = state.fader[index];
-      const leds = col.querySelectorAll(".vu-led");
-      leds.forEach((led, ledIndex) => {
-        const threshold = (ledIndex + 1) / leds.length;
-        led.classList.toggle("is-on", level >= threshold - 0.08);
-        led.classList.toggle("is-hot", level >= 0.86 && ledIndex >= leds.length - 2);
-      });
+  function showBoardStory(index) {
+    state.boardStory = (index + DATA.boardStories.length) % DATA.boardStories.length;
+    const story = DATA.boardStories[state.boardStory];
+    document.body.dataset.channel = story.id;
+    showCaption({
+      eyebrow: "SSL 4000 G+ · " + story.year,
+      title: story.title,
+      secondary: story.artist + ". " + story.story,
+      links: [
+        { label: "Open on Spotify", href: story.href },
+        {
+          label: "Next record",
+          action: () => showBoardStory(state.boardStory + 1)
+        }
+      ]
     });
-  }
-
-  function paintFaders() {
-    interactEl.querySelectorAll(".fader").forEach((el, index) => {
-      el.style.setProperty("--level", String(state.fader[index]));
-      el.dataset.level = String(Math.round(state.fader[index] * 100) / 100);
-      el.classList.toggle("is-lit", index === state.boardIndex);
-      el.setAttribute("aria-pressed", String(index === state.boardIndex));
-    });
-    paintVu();
-    syncBodyState();
+    pulseStory(story);
   }
 
   function renderBoard() {
-    const zones = zonePack("board");
-    const vu = document.createElement("div");
-    vu.className = "vu-bridge";
-    vu.dataset.zone = "vu";
-    DATA.boardChannels.forEach(() => {
-      const col = document.createElement("div");
-      col.className = "vu-col";
-      for (let i = 0; i < 8; i += 1) {
-        const led = document.createElement("span");
-        led.className = "vu-led";
-        col.appendChild(led);
-      }
-      vu.appendChild(col);
-    });
-    placeBox(vu, zones.vuMeterBridge);
-    interactEl.appendChild(vu);
-
-    const bank = document.createElement("div");
-    bank.className = "fader-bank";
-    bank.dataset.zone = "console";
-    placeBox(bank, zones.consoleFaderBank);
-    DATA.boardChannels.forEach((channel, index) => {
-      const col = document.createElement("button");
-      col.type = "button";
-      col.className = "fader" + (index === state.boardIndex ? " is-lit" : "");
-      col.dataset.channel = channel.id;
-      col.setAttribute("aria-label", channel.title);
-      col.innerHTML =
-        '<span class="fader-track"></span><span class="fader-cap"></span><span class="fader-label">' +
-        channel.label +
-        "</span>";
-      bindFader(col, index);
-      bank.appendChild(col);
-    });
-    interactEl.appendChild(bank);
-
-    const plaques = document.createElement("button");
-    plaques.type = "button";
-    plaques.className = "plaque-hit";
-    plaques.dataset.zone = "plaques";
-    plaques.setAttribute("aria-label", "Open catalog credits");
-    placeBox(plaques, zones.plaqueWallRight);
-    plaques.addEventListener("click", () => showBoardDrawer(state.boardIndex));
-    interactEl.appendChild(plaques);
-    paintFaders();
-  }
-
-  function bindFader(col, index) {
-    let dragging = false;
-    let moved = false;
-    const apply = (clientY) => {
-      const rect = col.getBoundingClientRect();
-      const level = 1 - Math.min(1, Math.max(0, (clientY - rect.top) / rect.height));
-      state.fader[index] = level;
-      state.boardIndex = index;
-      paintFaders();
-    };
-    col.addEventListener("pointerdown", (event) => {
-      event.preventDefault();
-      dragging = true;
-      moved = false;
-      col.setPointerCapture(event.pointerId);
-      state.boardIndex = index;
-      paintFaders();
-      pingChannel(index, state.fader[index]);
-    });
-    col.addEventListener("pointermove", (event) => {
-      if (!dragging) return;
-      moved = true;
-      apply(event.clientY);
-    });
-    col.addEventListener("pointerup", (event) => {
-      dragging = false;
-      if (moved) apply(event.clientY);
-      showBoardDrawer(index, !moved);
-      lockStageScroll();
-    });
-    col.addEventListener("click", (event) => {
-      event.preventDefault();
-      state.boardIndex = index;
-      paintFaders();
-      showBoardDrawer(index);
-    });
-  }
-
-  function showBoardDrawer(index, quiet) {
-    const channel = DATA.boardChannels[index];
-    const rows = DATA.boardCredits
-      .slice(0, 6)
-      .map(
-        (row) =>
-          '<a class="credit-row" href="' +
-          row.dsp +
-          '" target="_blank" rel="noopener noreferrer"><span>' +
-          row.title +
-          "</span><span>" +
-          row.artist +
-          "</span><span>" +
-          row.note +
-          "</span></a>"
-      )
-      .join("");
-    openDrawer(
-      '<p class="drawer-kicker">Control Room A</p>' +
-        "<h2>" +
-        channel.title +
-        "</h2>" +
-        '<p class="drawer-meta">' +
-        channel.year +
-        "</p>" +
-        "<p>" +
-        channel.credit +
-        "</p>" +
-        '<p><button type="button" class="hairline-btn" data-close>Close</button></p>' +
-        '<p class="drawer-links"><a href="' +
-        channel.dsp +
-        '" target="_blank" rel="noopener noreferrer">Open on Spotify</a>' +
-        '<a href="' +
-        DATA.r3setAlbum +
-        '" target="_blank" rel="noopener noreferrer">R3SET</a>' +
-        '<a href="' +
-        DATA.artistSpotify +
-        '" target="_blank" rel="noopener noreferrer">Artist page</a></p>' +
-        '<div class="credit-list">' +
-        rows +
-        "</div>"
-    );
-    if (quiet) drawerEl.classList.add("is-quiet");
-    else drawerEl.classList.remove("is-quiet");
-    syncBodyState();
-  }
-
-  function centerTrack(scroller, track, index) {
-    const node = track.children[index];
-    if (!node) return;
-    const shift = scroller.clientWidth / 2 - node.offsetLeft - node.offsetWidth / 2;
-    track.style.setProperty("--shift", shift + "px");
-    track.style.setProperty("--drag", "0px");
-  }
-
-  function bindCarousel(scroller, track, getIndex, setIndex, count) {
-    let startX = 0;
-    let startY = 0;
-    let dx = 0;
-    let dragging = false;
-    let moved = false;
-    scroller.addEventListener("pointerdown", (event) => {
-      dragging = true;
-      moved = false;
-      startX = event.clientX;
-      startY = event.clientY;
-      dx = 0;
-    });
-    scroller.addEventListener("pointermove", (event) => {
-      if (!dragging) return;
-      dx = event.clientX - startX;
-      const dy = event.clientY - startY;
-      if (Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(dy)) {
-        moved = true;
-        scroller.classList.add("is-dragging");
-        try {
-          scroller.setPointerCapture(event.pointerId);
-        } catch (err) {
-          /* ignore */
+    if (!boardGeom) return;
+    boardGeom.hotspots.forEach((spot) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "board-hotspot";
+      btn.dataset.hotspot = spot.id;
+      btn.setAttribute("aria-label", spot.label);
+      placePlateBox(btn, spot.bbox, boardGeom.width, boardGeom.height);
+      btn.addEventListener("click", () => {
+        fadeHint();
+        if (spot.id === "mike-will") {
+          document.body.style.setProperty("--board-x", spot.headX * 100 + "%");
+          document.body.style.setProperty("--board-y", spot.headY * 100 + "%");
+          showCaption({
+            eyebrow: spot.role,
+            title: "Mike WiLL Made-It",
+            secondary: "Founder of EarDrummers, seated in Control Room A at 874. The whispered tag still finds the record."
+          });
+        } else if (spot.id === "ssl-console") {
+          showBoardStory(state.boardStory);
+        } else if (spot.id === "plaque-wall") {
+          showCaption({
+            eyebrow: spot.role,
+            title: "The plaque wall",
+            secondary: "Gold and platinum for the records that left this room: HUMBLE., Formation, Black Beatles, Pour It Up, and the R3SET year."
+          });
+        } else if (spot.id === "studio-monitors") {
+          showCaption({
+            eyebrow: spot.role,
+            title: "Main monitors",
+            secondary: "Flush-mounted Control Room A acoustics. The room is tuned so the pocket stays honest."
+          });
         }
+      });
+      interactEl.appendChild(btn);
+      if (spot.secondaryBbox) {
+        const extra = btn.cloneNode(true);
+        extra.dataset.hotspot = spot.id + "-b";
+        placePlateBox(extra, spot.secondaryBbox, boardGeom.width, boardGeom.height);
+        extra.addEventListener("click", () => btn.click());
+        interactEl.appendChild(extra);
       }
-      if (moved) track.style.setProperty("--drag", dx + "px");
     });
-    const endDrag = () => {
-      if (!dragging) return;
-      dragging = false;
-      scroller.classList.remove("is-dragging");
-      track.style.setProperty("--drag", "0px");
-      if (moved && Math.abs(dx) > 36) {
-        if (dx < 0) setIndex(Math.min(count - 1, getIndex() + 1));
-        else setIndex(Math.max(0, getIndex() - 1));
-      } else {
-        centerTrack(scroller, track, getIndex());
-      }
-    };
-    scroller.addEventListener("pointerup", () => {
-      endDrag();
-      lockStageScroll();
-    });
-    scroller.addEventListener("pointercancel", () => {
-      endDrag();
-      lockStageScroll();
-    });
-    scroller.addEventListener(
-      "click",
-      (event) => {
-        if (moved) {
-          event.preventDefault();
-          event.stopPropagation();
-          moved = false;
-        }
-      },
-      true
-    );
+    roomCaption("board");
   }
 
-  function paintVault() {
-    const timeline = interactEl.querySelector(".vault-timeline");
-    if (!timeline) return;
-    timeline.dataset.activeEra = DATA.vaultTimeline[state.vaultIndex].id;
-    timeline.querySelectorAll(".vault-node").forEach((el, i) => {
-      el.classList.toggle("is-lit", i === state.vaultIndex);
+  function garmentCaption(item) {
+    showCaption({
+      eyebrow: item.house + " · " + item.color,
+      title: item.title,
+      secondary: (item.price ? item.price + ". " : "") + item.story,
+      links: [{ label: "View at the shop", href: item.href }]
     });
-    centerTrack(timeline, timeline.querySelector(".vault-track"), state.vaultIndex);
-    syncBodyState();
+  }
+
+  async function renderProshop() {
+    rackCanvas.hidden = false;
+    if (!rack) {
+      rack = new window.RackEngine(rackCanvas, inspectCanvas);
+      rack.onCaption = (item) => {
+        fadeHint();
+        garmentCaption(item);
+      };
+      rack.bind();
+      rackCanvas.addEventListener("pointerdown", fadeHint);
+      inspectCanvas.addEventListener("pointerdown", fadeHint);
+      await rack.mount(rackGeom, DATA.garments, mediaRect);
+    }
+    rack.start();
+    rack.emitMode();
+    roomCaption("proshop");
+    fillCollection();
+  }
+
+  function fillCollection() {
+    collectionGrid.innerHTML = "";
+    DATA.garments.forEach((item, index) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "collection-card";
+      btn.innerHTML = '<img alt="" src="' + item.image + '" /><span>' + item.title + "</span>";
+      btn.addEventListener("click", () => {
+        collectionEl.hidden = true;
+        if (rack) rack.beginInspect(index);
+      });
+      collectionGrid.appendChild(btn);
+    });
   }
 
   function renderVault() {
-    const zones = zonePack("vault");
-    const timeline = document.createElement("div");
-    timeline.className = "vault-timeline";
-    timeline.dataset.zone = "timeline";
-    const track = document.createElement("div");
-    track.className = "vault-track";
-    DATA.vaultTimeline.forEach((item, index) => {
-      const node = document.createElement("button");
-      node.type = "button";
-      node.className = "vault-node" + (index === state.vaultIndex ? " is-lit" : "");
-      node.dataset.era = item.id;
-      node.innerHTML = "<span>" + item.year + "</span><strong>" + item.title + "</strong>";
-      node.addEventListener("click", () => selectVault(index));
-      track.appendChild(node);
-    });
-    timeline.appendChild(track);
-    interactEl.appendChild(timeline);
-
-    const left = document.createElement("button");
-    left.type = "button";
-    left.className = "shelf-hit shelf-hit-left";
-    left.dataset.zone = "left-shelves";
-    left.setAttribute("aria-label", "Previous archive era");
-    placeBox(left, zones.leftShelves);
-    left.addEventListener("click", () => selectVault(Math.max(0, state.vaultIndex - 1)));
-    interactEl.appendChild(left);
-
-    const right = document.createElement("button");
-    right.type = "button";
-    right.className = "shelf-hit shelf-hit-right";
-    right.dataset.zone = "right-shelves";
-    right.setAttribute("aria-label", "Next archive era");
-    placeBox(right, zones.rightShelves);
-    right.addEventListener("click", () =>
-      selectVault(Math.min(DATA.vaultTimeline.length - 1, state.vaultIndex + 1))
-    );
-    interactEl.appendChild(right);
-
-    const pedestal = document.createElement("button");
-    pedestal.type = "button";
-    pedestal.className = "pedestal-hit";
-    pedestal.dataset.zone = "pedestal";
-    pedestal.setAttribute("aria-label", "2018 pedestal drive");
-    placeBox(pedestal, zones.pedestal);
-    pedestal.addEventListener("click", () => selectVault(5));
-    interactEl.appendChild(pedestal);
-
-    bindCarousel(
-      timeline,
-      track,
-      () => state.vaultIndex,
-      (index) => selectVault(index),
-      DATA.vaultTimeline.length
-    );
-    paintVault();
-  }
-
-  function selectVault(index, quiet) {
-    state.vaultIndex = Math.max(0, Math.min(DATA.vaultTimeline.length - 1, index));
-    paintVault();
-    const item = DATA.vaultTimeline[state.vaultIndex];
-    const roster = DATA.roster
-      .map((person) => "<li><strong>" + person.name + "</strong> · " + person.role + "</li>")
-      .join("");
-    openDrawer(
-      '<p class="drawer-kicker">EarDrummers Archive · ' +
-        item.era +
-        "</p>" +
-        "<h2>" +
-        item.title +
-        "</h2>" +
-        '<p class="drawer-meta">' +
-        item.year +
-        "</p>" +
-        "<p>" +
-        item.body +
-        "</p>" +
-        '<p class="drawer-kicker">Roster</p><ul class="plain-list">' +
-        roster +
-        "</ul>" +
-        '<p class="drawer-meta">In-house: ' +
-        DATA.producers.join(" · ") +
-        "</p>" +
-        '<p><button type="button" class="hairline-btn" data-close>Close</button></p>'
-    );
-    if (quiet) drawerEl.classList.add("is-quiet");
-    else drawerEl.classList.remove("is-quiet");
-  }
-
-  function lookbookItems() {
-    const seen = {};
-    const items = [];
-    DATA.products.forEach((product, index) => {
-      const key = product.group || product.id;
-      if (seen[key] != null) return;
-      seen[key] = index;
-      items.push({ product: product, index: index, key: key });
-    });
-    return items;
-  }
-
-  function paintShop() {
-    const lookbook = interactEl.querySelector(".shop-lookbook");
-    if (!lookbook) return;
-    const product = DATA.products[state.shopIndex];
-    lookbook.dataset.activeProduct = product.id;
-    const items = lookbookItems();
-    const activeKey = product.group || product.id;
-    let activeCard = 0;
-    lookbook.querySelectorAll(".shop-card").forEach((el, i) => {
-      const lit = el.dataset.group === activeKey;
-      el.classList.toggle("is-lit", lit);
-      if (lit) activeCard = i;
-    });
-    centerTrack(lookbook, lookbook.querySelector(".shop-track"), activeCard);
-    const row = interactEl.querySelector(".colorway-row");
-    if (row) {
-      row.innerHTML = "";
-      const siblings = DATA.products
-        .map((item, index) => ({ item: item, index: index }))
-        .filter((entry) => (entry.item.group || entry.item.id) === activeKey);
-      if (siblings.length > 1) {
-        siblings.forEach((entry) => {
-          const chip = document.createElement("button");
-          chip.type = "button";
-          chip.className = "colorway" + (entry.index === state.shopIndex ? " is-lit" : "");
-          chip.dataset.product = entry.item.id;
-          chip.textContent = entry.item.colorway || entry.item.detail;
-          chip.addEventListener("click", () => selectProduct(entry.index));
-          row.appendChild(chip);
+    vaultLayer.hidden = false;
+    if (!vault) vault = new window.VaultEngine(vaultLayer);
+    vaultLayer.addEventListener("pointerdown", fadeHint);
+    vault.onCaption = (payload) => {
+      fadeHint();
+      if (payload.type === "cover") {
+        const cover = payload.cover;
+        showCaption({
+          eyebrow: cover.artist + " · " + cover.year,
+          title: cover.title,
+          secondary: cover.story,
+          links: [{ label: "Open on Spotify", href: cover.href }]
         });
-        row.hidden = false;
-      } else {
-        row.hidden = true;
+      } else if (payload.type === "hotspot") {
+        const story = DATA.vaultStories[payload.spot.id];
+        if (story) showCaption(story);
       }
-    }
-    syncBodyState();
-  }
-
-  function renderProshop() {
-    const zones = zonePack("proshop");
-    const lookbook = document.createElement("div");
-    lookbook.className = "shop-lookbook";
-    lookbook.dataset.zone = "lookbook";
-    const track = document.createElement("div");
-    track.className = "shop-track";
-    lookbookItems().forEach((entry) => {
-      const card = document.createElement("button");
-      card.type = "button";
-      card.className = "shop-card";
-      card.dataset.product = entry.product.id;
-      card.dataset.group = entry.key;
-      card.innerHTML =
-        "<span>" +
-        entry.product.house +
-        "</span><strong>" +
-        entry.product.name +
-        "</strong><em>" +
-        (entry.product.colorway || entry.product.detail) +
-        " · " +
-        entry.product.price +
-        "</em>";
-      card.addEventListener("click", () => selectProduct(entry.index));
-      track.appendChild(card);
-    });
-    lookbook.appendChild(track);
-    interactEl.appendChild(lookbook);
-
-    const colors = document.createElement("div");
-    colors.className = "colorway-row";
-    colors.dataset.zone = "colorways";
-    interactEl.appendChild(colors);
-
-    const counter = document.createElement("button");
-    counter.type = "button";
-    counter.className = "counter-hit";
-    counter.dataset.zone = "counter";
-    counter.setAttribute("aria-label", "Glass display counter");
-    placeBox(counter, zones.counter);
-    counter.addEventListener("click", () => {
-      const mwm = DATA.products.findIndex((item) => item.rail === "counter");
-      selectProduct(mwm < 0 ? 0 : mwm);
-    });
-    interactEl.appendChild(counter);
-
-    const items = lookbookItems();
-    bindCarousel(
-      lookbook,
-      track,
-      () => {
-        const product = DATA.products[state.shopIndex];
-        const key = product.group || product.id;
-        return Math.max(
-          0,
-          items.findIndex((entry) => entry.key === key)
-        );
-      },
-      (cardIndex) => {
-        const entry = items[cardIndex];
-        if (entry) selectProduct(entry.index);
-      },
-      items.length
-    );
-    paintShop();
-  }
-
-  function selectProduct(index, quiet) {
-    state.shopIndex = (index + DATA.products.length) % DATA.products.length;
-    paintShop();
-    const product = DATA.products[state.shopIndex];
-    const shopHome = product.house === "MWM" ? DATA.mwmShop : DATA.madeItPro;
-    openDrawer(
-      '<p class="drawer-kicker">' +
-        product.house +
-        "</p>" +
-        "<h2>" +
-        product.name +
-        "</h2>" +
-        '<p class="drawer-meta">' +
-        (product.colorway || product.detail) +
-        " · " +
-        product.price +
-        "</p>" +
-        "<p>" +
-        (product.fabric ? product.fabric + ". " : "") +
-        "Stay Down Til You Come Up. Atlanta, 2026.</p>" +
-        '<p class="drawer-links"><a href="' +
-        product.href +
-        '" target="_blank" rel="noopener noreferrer">View at the shop</a>' +
-        '<a href="' +
-        shopHome +
-        '" target="_blank" rel="noopener noreferrer">' +
-        product.house +
-        "</a></p>" +
-        '<p><button type="button" class="hairline-btn" data-close>Close</button></p>'
-    );
-    if (quiet) drawerEl.classList.add("is-quiet");
-    else drawerEl.classList.remove("is-quiet");
+    };
+    vault.mount(vaultGeom, DATA.covers, mediaRect, plateFor("vault"));
+    vault.syncMode();
+    roomCaption("vault");
   }
 
   function placeSceneLayers() {
@@ -725,31 +408,17 @@
         if (btn) placeBox(btn, spots[id]);
       });
     }
-    if (state.scene === "board") {
-      const zones = zonePack("board");
-      const bank = interactEl.querySelector(".fader-bank");
-      const vu = interactEl.querySelector(".vu-bridge");
-      const plaques = interactEl.querySelector(".plaque-hit");
-      if (bank) placeBox(bank, zones.consoleFaderBank);
-      if (vu) placeBox(vu, zones.vuMeterBridge);
-      if (plaques) placeBox(plaques, zones.plaqueWallRight);
+    if (state.scene === "board" && boardGeom) {
+      boardGeom.hotspots.forEach((spot) => {
+        const btn = interactEl.querySelector("[data-hotspot='" + spot.id + "']");
+        if (btn) placePlateBox(btn, spot.bbox, boardGeom.width, boardGeom.height);
+        if (spot.secondaryBbox) {
+          const extra = interactEl.querySelector("[data-hotspot='" + spot.id + "-b']");
+          if (extra) placePlateBox(extra, spot.secondaryBbox, boardGeom.width, boardGeom.height);
+        }
+      });
     }
-    if (state.scene === "vault") {
-      const zones = zonePack("vault");
-      const left = interactEl.querySelector(".shelf-hit-left");
-      const right = interactEl.querySelector(".shelf-hit-right");
-      const pedestal = interactEl.querySelector(".pedestal-hit");
-      if (left) placeBox(left, zones.leftShelves);
-      if (right) placeBox(right, zones.rightShelves);
-      if (pedestal) placeBox(pedestal, zones.pedestal);
-      paintVault();
-    }
-    if (state.scene === "proshop") {
-      const zones = zonePack("proshop");
-      const counter = interactEl.querySelector(".counter-hit");
-      if (counter) placeBox(counter, zones.counter);
-      paintShop();
-    }
+    if (state.scene === "vault" && vault) vault.layout();
   }
 
   function renderSceneChrome() {
@@ -767,12 +436,12 @@
     state.scene = scene;
     if (!options.silentHistory) writeHistory(scene, Boolean(options.replace));
     const plate = plateFor(scene);
-    if (!state.mobile && idleFor(scene)) {
-      await engine.startIdle(idleFor(scene), plate);
+    if (!state.mobile && scene === "atrium") {
+      await engine.startIdle(DATA.videos.idleAtrium, plate);
     } else {
       await engine.showPlateScene(plate);
     }
-    renderSceneChrome();
+    await renderSceneChrome();
     lockStageScroll();
     state.transitioning = false;
     document.body.dataset.ready = "true";
@@ -804,22 +473,13 @@
     document.body.dataset.ready = "false";
     clearLayers();
     setHint("");
-    const video = {
-      board: DATA.videos.enterBoard,
-      vault: DATA.videos.enterVault,
-      proshop: DATA.videos.enterProshop
-    }[room];
     try {
       if (state.scene === "exterior") {
         await engine.playCutscene(DATA.videos.arrival, plateFor("atrium"));
         if (token !== navToken) return;
         state.scene = "atrium";
       }
-      if ((state.scene === "atrium" || state.scene === "exterior") && video) {
-        await engine.playCutscene(video, plateFor(room));
-      } else {
-        await engine.showPlateScene(plateFor(room));
-      }
+      await engine.showPlateScene(plateFor(room));
       if (token !== navToken) return;
       await settleScene(room, opts);
     } catch (err) {
@@ -863,43 +523,33 @@
     let startX = 0;
     let startY = 0;
     let tracking = false;
+    let vaultPan = 0.42;
+    let vaultPanStart = 0.42;
     stage.addEventListener("pointerdown", (event) => {
-      if (
-        event.target.closest(
-          "button, a, .drawer, .menu, .fader, .shop-lookbook, .vault-timeline, .colorway-row, .topbar, .strip"
-        )
-      ) {
-        return;
-      }
+      if (event.target.closest("button, a, dialog, .collection, .caption, .shop-cover, .rack-canvas")) return;
+      fadeHint();
       tracking = true;
       startX = event.clientX;
       startY = event.clientY;
+      vaultPanStart = vaultPan;
+    });
+    stage.addEventListener("pointermove", (event) => {
+      if (!tracking || !state.mobile || state.scene !== "vault") return;
+      const dx = event.clientX - startX;
+      const dy = event.clientY - startY;
+      if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy)) return;
+      vaultPan = Math.max(0.28, Math.min(0.82, vaultPanStart - dx / window.innerWidth));
+      document.body.style.setProperty("--vault-pan", vaultPan * 100 + "%");
+      if (vault) vault.layout();
     });
     stage.addEventListener("pointerup", (event) => {
       if (!tracking) return;
       tracking = false;
       const dx = event.clientX - startX;
       const dy = event.clientY - startY;
-      if (state.scene === "exterior" && dy < -56 && Math.abs(dy) > Math.abs(dx)) enterAtrium();
-      if (["board", "vault", "proshop"].includes(state.scene) && startY < 90 && dy > 64) goTo("atrium");
-      if (state.scene === "atrium" && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy)) {
-        if (dx > 0) enterRoom("board");
-        else enterRoom("proshop");
-      }
-      if (state.scene === "vault" && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
-        if (dx < 0) selectVault(Math.min(DATA.vaultTimeline.length - 1, state.vaultIndex + 1));
-        else selectVault(Math.max(0, state.vaultIndex - 1));
-      }
-      if (state.scene === "proshop" && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
-        const items = lookbookItems();
-        const product = DATA.products[state.shopIndex];
-        const key = product.group || product.id;
-        const cardIndex = Math.max(
-          0,
-          items.findIndex((entry) => entry.key === key)
-        );
-        const next = dx < 0 ? Math.min(items.length - 1, cardIndex + 1) : Math.max(0, cardIndex - 1);
-        if (items[next]) selectProduct(items[next].index);
+      if (state.scene === "exterior" && dy < -56 && Math.abs(dy) > Math.abs(dx)) {
+        fadeHint();
+        enterAtrium();
       }
       lockStageScroll();
     });
@@ -910,8 +560,20 @@
     return ["atrium", "board", "vault", "proshop"].includes(hash) ? hash : "exterior";
   }
 
+  async function loadGeometry() {
+    const [rackRes, vaultRes, boardRes] = await Promise.all([
+      fetch("assets/rack-geometry.json"),
+      fetch("assets/vault-geometry.json"),
+      fetch("assets/board-hotspots.json")
+    ]);
+    rackGeom = await rackRes.json();
+    vaultGeom = await vaultRes.json();
+    boardGeom = await boardRes.json();
+  }
+
   async function boot() {
     layoutFrame();
+    await loadGeometry();
     const start = sceneFromLocation();
     await engine.setPlate(plateFor(start === "exterior" ? "exterior" : start));
     if (start === "exterior") await settleScene("exterior", { replace: true });
@@ -925,69 +587,67 @@
       const img = new Image();
       img.src = state.mobile ? pack.mobile : pack.desktop;
     });
-    Object.values(DATA.videos).forEach((src) => {
-      const video = document.createElement("video");
-      video.preload = "auto";
-      video.muted = true;
-      video.src = src;
+    DATA.garments.forEach((item) => {
+      const img = new Image();
+      img.src = item.image;
+    });
+    DATA.covers.forEach((item) => {
+      const img = new Image();
+      img.src = item.image;
     });
   }
 
-  backBtn.addEventListener("click", () => {
-    if (history.state && history.state.scene) {
-      history.back();
+  backBtn.addEventListener("click", (event) => {
+    event.preventDefault();
+    fadeHint();
+    if (state.scene === "proshop" && rack && rack.mode === "inspect") {
+      rack.returnInspect(rack.garments[rack.inspectIndex].hook);
+      roomCaption("proshop");
+      return;
+    }
+    if (vault && vault.openSlug) {
+      vault.closeOpen();
+      roomCaption("vault");
       return;
     }
     if (["board", "vault", "proshop"].includes(state.scene)) goTo("atrium");
     else goTo("exterior");
   });
-  menuBtn.addEventListener("click", () => {
-    const open = menuEl.hidden;
-    menuEl.hidden = !open;
-    menuBtn.setAttribute("aria-expanded", String(open));
+
+  viewAllBtn.addEventListener("click", () => {
+    fadeHint();
+    collectionEl.hidden = false;
   });
-  menuEl.addEventListener("click", (event) => {
+
+  mwmBtn.addEventListener("click", () => {
+    fadeHint();
+    if (roomsDialog.open) roomsDialog.close();
+    else roomsDialog.showModal();
+  });
+
+  roomsDialog.addEventListener("click", (event) => {
     const go = event.target.closest("[data-go]");
     if (!go) return;
-    menuEl.hidden = true;
+    roomsDialog.close();
     goTo(go.dataset.go);
   });
-  stripEl.addEventListener("click", (event) => {
-    const go = event.target.closest("[data-go]");
-    if (!go) return;
-    goTo(go.dataset.go);
-  });
-  muteBtn.addEventListener("click", () => {
-    audio.muted = !audio.muted;
-    setChrome();
-  });
-  drawerEl.addEventListener("click", (event) => {
-    if (event.target.closest("[data-close]")) closeDrawer();
-  });
+
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
-      if (!drawerEl.hidden) closeDrawer();
-      else if (history.state && history.state.scene) history.back();
+      collectionEl.hidden = true;
+      if (roomsDialog.open) roomsDialog.close();
+      else if (state.scene === "proshop" && rack && rack.mode === "inspect") {
+        rack.returnInspect(rack.garments[rack.inspectIndex].hook);
+        roomCaption("proshop");
+      } else if (state.scene === "vault" && vault && vault.openSlug) {
+        vault.closeOpen();
+        roomCaption("vault");
+      }
       else if (["board", "vault", "proshop"].includes(state.scene)) goTo("atrium");
       else if (state.scene === "atrium") goTo("exterior");
     }
-    if (state.scene === "vault" && (event.key === "ArrowRight" || event.key === "ArrowLeft")) {
-      if (event.key === "ArrowRight") selectVault(Math.min(DATA.vaultTimeline.length - 1, state.vaultIndex + 1));
-      else selectVault(Math.max(0, state.vaultIndex - 1));
-    }
-    if (state.scene === "proshop" && (event.key === "ArrowRight" || event.key === "ArrowLeft")) {
-      const items = lookbookItems();
-      const product = DATA.products[state.shopIndex];
-      const key = product.group || product.id;
-      const cardIndex = Math.max(
-        0,
-        items.findIndex((entry) => entry.key === key)
-      );
-      const next =
-        event.key === "ArrowRight" ? Math.min(items.length - 1, cardIndex + 1) : Math.max(0, cardIndex - 1);
-      if (items[next]) selectProduct(items[next].index);
-    }
   });
+
   window.addEventListener("resize", () => {
     const wasMobile = state.mobile;
     layoutFrame();
@@ -996,6 +656,7 @@
     else placeSceneLayers();
     lockStageScroll();
   });
+
   window.addEventListener("popstate", () => {
     if (ignorePop) return;
     const next = sceneFromLocation();
@@ -1004,8 +665,6 @@
   });
 
   stage.addEventListener("scroll", lockStageScroll);
-  frame.addEventListener("scroll", lockStageScroll);
-
   bindStageGestures();
   boot();
 })();

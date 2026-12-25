@@ -23,342 +23,253 @@ window.EARDRUMMERS = {
       }
     }
   },
-  zones: {
-    board: {
-      desktop: {
-        consoleFaderBank: { x: 15, y: 56, width: 68, height: 20 },
-        vuMeterBridge: { x: 23, y: 49.2, width: 52, height: 6.2 },
-        plaqueWallRight: { x: 78, y: 6, width: 22, height: 50 }
-      },
-      mobile: {
-        consoleFaderBank: { x: 8, y: 54, width: 84, height: 20 },
-        vuMeterBridge: { x: 10, y: 47.5, width: 80, height: 6 },
-        plaqueWallRight: { x: 62, y: 8, width: 36, height: 30 }
-      }
-    },
-    vault: {
-      desktop: {
-        leftShelves: { x: 0, y: 8, width: 28, height: 56 },
-        rightShelves: { x: 72, y: 8, width: 28, height: 56 },
-        pedestal: { x: 39, y: 40, width: 22, height: 24 }
-      },
-      mobile: {
-        leftShelves: { x: 0, y: 16, width: 22, height: 40 },
-        rightShelves: { x: 78, y: 16, width: 22, height: 40 },
-        pedestal: { x: 30, y: 38, width: 40, height: 24 }
-      }
-    },
-    proshop: {
-      desktop: {
-        counter: { x: 64, y: 50, width: 34, height: 34 }
-      },
-      mobile: {
-        counter: { x: 50, y: 50, width: 48, height: 24 }
-      }
-    }
-  },
   plates: {
     exterior: { desktop: "assets/images/exterior-874-desktop.png", mobile: "assets/images/exterior-874-mobile.png" },
     exteriorOpen: { desktop: "assets/images/exterior-874-open-desktop.png", mobile: "assets/images/exterior-874-open-mobile.png" },
     atrium: { desktop: "assets/images/atrium-hub-desktop.png", mobile: "assets/images/atrium-hub-mobile.png" },
-    board: { desktop: "assets/images/room-board-desktop.png", mobile: "assets/images/room-board-mobile.png" },
-    vault: { desktop: "assets/images/room-vault-desktop.png", mobile: "assets/images/room-vault-mobile.png" },
-    proshop: { desktop: "assets/images/room-proshop-desktop.png", mobile: "assets/images/room-proshop-mobile.png" }
+    board: { desktop: "assets/board-mike-desktop.jpg", mobile: "assets/board-mike-desktop.jpg" },
+    vault: { desktop: "assets/vault-archive-room.jpg", mobile: "assets/vault-archive-room.jpg" },
+    proshop: { desktop: "assets/proshop-rack-room.jpg", mobile: "assets/proshop-rack-room.jpg" }
   },
   videos: {
     arrival: "assets/video/arrival-walkin-desktop.mp4",
-    enterBoard: "assets/video/enter-board-desktop.mp4",
-    enterVault: "assets/video/enter-vault-desktop.mp4",
-    enterProshop: "assets/video/enter-proshop-desktop.mp4",
-    idleAtrium: "assets/video/atrium-idle-desktop.mp4",
-    idleBoard: "assets/video/board-idle-desktop.mp4",
-    idleVault: "assets/video/vault-idle-desktop.mp4",
-    idleProshop: "assets/video/proshop-idle-desktop.mp4"
+    idleAtrium: "assets/video/atrium-idle-desktop.mp4"
   },
-  boardChannels: [
+  garments: [
     {
-      id: "atl",
-      label: "ATL",
-      title: "Gucci Mane break",
-      credit: "A beat tape reached Gucci Mane. He invited Mike to PatchWerk, freestyled, and offered $1,000 for a beat. Gucci was the first major artist to rap on his production.",
-      year: "c. 2006",
-      dsp: "https://open.spotify.com/artist/0NWbwDZY1VkRqFafuQm6wk"
+      slug: "mxp-quarter-zip",
+      house: "Made-It Pro",
+      title: "The MXP Quarter Zip",
+      color: "Black",
+      price: "$150",
+      story: "Brushed stretch knit from the 2026 golf capsule. Stay Down Til You Come Up.",
+      href: "https://made-itpro.com/products/the-mdx-quarter-zip-black",
+      image: "assets/merch-hanging/mxp-quarter-zip.webp"
     },
     {
-      id: "23",
-      label: "23",
-      title: "23",
-      credit: "Mike WiLL Made-It, Miley Cyrus, Wiz Khalifa, Juicy J. First hit as a lead artist.",
-      year: "2013",
-      dsp: "https://open.spotify.com/track/20FZrLl9zSbO9b3DhaqO6M"
+      slug: "mxp-club-tee",
+      house: "Made-It Pro",
+      title: "The MXP Club Tee",
+      color: "Forest Green",
+      price: "$65",
+      story: "Heavy cotton jersey with the Made-It Pro Golf Club crest.",
+      href: "https://made-itpro.com",
+      image: "assets/merch-hanging/mxp-club-tee.webp"
     },
+    {
+      slug: "mxp-golf-cardigan",
+      house: "Made-It Pro",
+      title: "The MXP Golf Cardigan",
+      color: "Cream / Green",
+      story: "Cable knit, club trim, and the MXP crest. Built for the Atlanta course and the warehouse floor.",
+      href: "https://made-itpro.com",
+      image: "assets/merch-hanging/mxp-golf-cardigan.webp"
+    },
+    {
+      slug: "mwm-hard-drive-tee",
+      house: "MWM",
+      title: "MWM Hard Drive Heavyweight Tee",
+      color: "Washed Black",
+      price: "$65",
+      story: "The 2018 hard-drive story, worn. I am the hard drive.",
+      href: "https://mikewillmadeit.shop/products/mwm-hard-drive-tee",
+      image: "assets/merch-hanging/mwm-hard-drive-tee.webp"
+    },
+    {
+      slug: "r3set-heavyweight-hoodie",
+      house: "MWM",
+      title: "R3SET Heavyweight Hoodie",
+      color: "Obsidian",
+      price: "$125",
+      story: "Obsidian heavyweight fleece from the R3SET year.",
+      href: "https://mikewillmadeit.shop/products/r3set-zip-hoodie",
+      image: "assets/merch-hanging/r3set-heavyweight-hoodie.webp"
+    },
+    {
+      slug: "mwm-tim3-longsleeve",
+      house: "MWM",
+      title: "MWM TIM3 Longsleeve",
+      color: "Charcoal",
+      story: "TIM3 over 874. Charcoal longsleeve from the reset.",
+      href: "https://mikewillmadeit.shop",
+      image: "assets/merch-hanging/mwm-tim3-longsleeve.webp"
+    },
+    {
+      slug: "mxp-country-club-varsity",
+      house: "Made-It Pro",
+      title: "MXP Country Club Varsity Jacket",
+      color: "Emerald / Cream",
+      story: "Emerald body, cream sleeves, crossed clubs. Country-club weight for the Atlanta night.",
+      href: "https://made-itpro.com",
+      image: "assets/merch-hanging/mxp-country-club-varsity.webp"
+    },
+    {
+      slug: "eardrummers-studio-crewneck",
+      house: "EarDrummers",
+      title: "EarDrummers Studio Crewneck",
+      color: "Vintage Black",
+      story: "Vintage black studio crew. EarDrummers, Atlanta.",
+      href: "https://mikewillmadeit.shop",
+      image: "assets/merch-hanging/eardrummers-studio-crewneck.webp"
+    }
+  ],
+  covers: [
+    {
+      slug: "ransom-2",
+      title: "Ransom 2",
+      year: "2017",
+      artist: "Mike WiLL Made-It",
+      story: "Debut studio album. Billboard 200 No. 24. Rihanna, Kendrick Lamar, Future, Pharrell, Migos, and YG.",
+      href: "https://open.spotify.com/search/Ransom%202%20Mike%20WiLL%20Made-It",
+      image: "assets/covers/ransom-2.jpg"
+    },
+    {
+      slug: "est-1989-pt-2",
+      title: "Est. in 1989 Pt. 2",
+      year: "2012",
+      artist: "Mike WiLL Made-It",
+      story: "The mixtape years. Last of a Dying Breed, then Pt. 2, while the producer tag was still finding every speaker.",
+      href: "https://open.spotify.com/artist/0NWbwDZY1VkRqFafuQm6wk",
+      image: "assets/covers/est-1989-pt-2.jpg"
+    },
+    {
+      slug: "sremmlife",
+      title: "SremmLife",
+      year: "2015",
+      artist: "Rae Sremmurd",
+      story: "Ear Drummers spelled backwards. The label’s first flagship album, No Flex Zone already in the streets.",
+      href: "https://open.spotify.com/search/SremmLife%20Rae%20Sremmurd",
+      image: "assets/covers/sremmlife.jpg"
+    },
+    {
+      slug: "sremmlife-2",
+      title: "SremmLife 2",
+      year: "2016",
+      artist: "Rae Sremmurd",
+      story: "Black Beatles lived here. Rae Sremmurd at full EarDrummers volume.",
+      href: "https://open.spotify.com/search/SremmLife%202%20Rae%20Sremmurd",
+      image: "assets/covers/sremmlife-2.jpg"
+    },
+    {
+      slug: "damn",
+      title: "DAMN.",
+      year: "2017",
+      artist: "Kendrick Lamar",
+      story: "HUMBLE., produced by Mike WiLL Made-It. Grammy, Best Rap Song, 2018.",
+      href: "https://open.spotify.com/track/3GnLo84IkdSWCPYt6tnLll",
+      image: "assets/covers/damn.jpg"
+    },
+    {
+      slug: "lemonade",
+      title: "Lemonade",
+      year: "2016",
+      artist: "Beyoncé",
+      story: "Formation, co-produced. Lemonade carried a Grammy nomination into 2017.",
+      href: "https://open.spotify.com/track/6BOh92QF6cAvNjH9SRYJxL",
+      image: "assets/covers/lemonade.jpg"
+    },
+    {
+      slug: "r3set",
+      title: "R3SET",
+      year: "2026",
+      artist: "Mike WiLL Made-It",
+      story: "March 20, 2026. Fifteen tracks, including @ 874 with Hunxho and 2 Chainz. Recorded in this building.",
+      href: "https://open.spotify.com/album/1rhnav9zlFHm5zbyVIy2jR",
+      image: "assets/covers/r3set.jpg"
+    }
+  ],
+  boardStories: [
     {
       id: "humble",
-      label: "HUMBLE.",
       title: "HUMBLE.",
-      credit: "Kendrick Lamar. Grammy, Best Rap Song, 2018.",
       year: "2017",
-      dsp: "https://open.spotify.com/track/3GnLo84IkdSWCPYt6tnLll"
+      artist: "Kendrick Lamar",
+      story: "The piano knock and the pocket that won Best Rap Song. Cut for DAMN., finished in the EarDrummers room.",
+      href: "https://open.spotify.com/track/3GnLo84IkdSWCPYt6tnLll",
+      bpm: 150
     },
     {
       id: "formation",
-      label: "FORMATION",
       title: "Formation",
-      credit: "Beyoncé. Co-produced. Lemonade.",
       year: "2016",
-      dsp: "https://open.spotify.com/track/6BOh92QF6cAvNjH9SRYJxL"
+      artist: "Beyoncé",
+      story: "Co-produced for Lemonade. Bounce, brass, and a pocket built to move a stadium.",
+      href: "https://open.spotify.com/track/6BOh92QF6cAvNjH9SRYJxL",
+      bpm: 123
     },
     {
       id: "beatles",
-      label: "BEATLES",
       title: "Black Beatles",
-      credit: "Rae Sremmurd feat. Gucci Mane. EarDrummers / Interscope.",
       year: "2016",
-      dsp: "https://open.spotify.com/track/6aa21an1SIMA8QJkq2qLiH"
+      artist: "Rae Sremmurd feat. Gucci Mane",
+      story: "SremmLife 2. The record that put EarDrummers on every speaker that winter.",
+      href: "https://open.spotify.com/track/6aa21an1SIMA8QJkq2qLiH",
+      bpm: 140
+    },
+    {
+      id: "pour",
+      title: "Pour It Up",
+      year: "2013",
+      artist: "Rihanna",
+      story: "A signature production from the rise. Still one of the most-played records with his name on it.",
+      href: "https://open.spotify.com/track/11gr64dfNTZ179JQICaRIc",
+      bpm: 90
     },
     {
       id: "r3set",
-      label: "R3SET",
-      title: "@ 874",
-      credit: "R3SET, track 6, with Hunxho and 2 Chainz. The album names this building.",
+      title: "R3SET",
       year: "2026",
-      dsp: "https://open.spotify.com/album/1rhnav9zlFHm5zbyVIy2jR"
+      artist: "Mike WiLL Made-It",
+      story: "The album that names this building. @ 874, with Hunxho and 2 Chainz, sits on the record.",
+      href: "https://open.spotify.com/album/1rhnav9zlFHm5zbyVIy2jR",
+      bpm: 132
     }
   ],
-  boardCredits: [
-    { title: "Pour It Up", artist: "Rihanna", note: "Signature production", dsp: "https://open.spotify.com/track/11gr64dfNTZ179JQICaRIc" },
-    { title: "23", artist: "Mike WiLL Made-It, Miley Cyrus, Wiz Khalifa, Juicy J", note: "Lead-artist hit", dsp: "https://open.spotify.com/track/20FZrLl9zSbO9b3DhaqO6M" },
-    { title: "HUMBLE.", artist: "Kendrick Lamar", note: "Grammy, Best Rap Song, 2018", dsp: "https://open.spotify.com/track/3GnLo84IkdSWCPYt6tnLll" },
-    { title: "Formation", artist: "Beyoncé", note: "Co-produced", dsp: "https://open.spotify.com/track/6BOh92QF6cAvNjH9SRYJxL" },
-    { title: "Black Beatles", artist: "Rae Sremmurd feat. Gucci Mane", note: "EarDrummers", dsp: "https://open.spotify.com/track/6aa21an1SIMA8QJkq2qLiH" },
-    { title: "We Can't Stop", artist: "Miley Cyrus", note: "Bangerz, executive produced", dsp: "https://open.spotify.com/search/We%20Can't%20Stop%20Miley%20Cyrus" },
-    { title: "Mercy", artist: "Kanye West, Big Sean, Pusha T, 2 Chainz", note: "Rise, 2012", dsp: "https://open.spotify.com/search/Mercy%20Kanye%20West%20Big%20Sean" },
-    { title: "No Lie", artist: "2 Chainz feat. Drake", note: "Rise, 2012", dsp: "https://open.spotify.com/search/No%20Lie%202%20Chainz" },
-    { title: "Bandz a Make Her Dance", artist: "Juicy J feat. Lil Wayne and 2 Chainz", note: "Rise", dsp: "https://open.spotify.com/search/Bandz%20a%20Make%20Her%20Dance" },
-    { title: "Turn On the Lights", artist: "Future", note: "Rise", dsp: "https://open.spotify.com/search/Turn%20On%20the%20Lights%20Future" },
-    { title: "Rake It Up", artist: "Yo Gotti feat. Nicki Minaj", note: "Gotti Made-It", dsp: "https://open.spotify.com/search/Rake%20It%20Up%20Yo%20Gotti" },
-    { title: "@ 874", artist: "Mike WiLL Made-It, Hunxho, 2 Chainz", note: "R3SET, track 6", dsp: "https://open.spotify.com/album/1rhnav9zlFHm5zbyVIy2jR" },
-    { title: "ROOMS", artist: "Mike WiLL Made-It, Chief Keef, YoungBoy Never Broke Again", note: "R3SET", dsp: "https://open.spotify.com/album/1rhnav9zlFHm5zbyVIy2jR" },
-    { title: "OFG!", artist: "Mike WiLL Made-It, J. Cole", note: "R3SET", dsp: "https://open.spotify.com/album/1rhnav9zlFHm5zbyVIy2jR" }
-  ],
-  vaultTimeline: [
-    {
-      id: "gucci",
-      era: "The break",
-      year: "c. 2006",
-      title: "Gucci Mane",
-      body: "Around 16 or 17, a beat tape reached Gucci Mane. He invited Mike to PatchWerk Recording Studios, freestyled over the beats, and offered $1,000 for one. Gucci was the first major artist to rap on his beat. On Star Status Freestyle, Gucci rapped “Mike Will Made It / Gucci Mane slayed it.”"
-    },
-    {
-      id: "est",
-      era: "Mixtapes",
-      year: "2011–2012",
-      title: "Est. in 1989",
-      body: "The Est. in 1989 series — Last of a Dying Breed, Pt. 2, Pt. 2.5 — ran through the rise years, alongside Tupac Back, Turn On the Lights, No Lie, Mercy, and Bandz a Make Her Dance."
-    },
-    {
-      id: "ransom",
-      era: "Ransom",
-      year: "2014",
-      title: "Ransom",
-      body: "The Ransom mixtape. Ear Drummer Records had launched with Jimmy Iovine and Interscope the year before. Rae Sremmurd — Ear Drummers spelled backwards — became the label’s first flagship act."
-    },
-    {
-      id: "ransom2",
-      era: "Debut album",
-      year: "2017",
-      title: "Ransom 2",
-      body: "Debut studio album. Billboard 200 No. 24. Features included Rihanna, Kendrick Lamar, Future, Pharrell, Migos, and YG."
-    },
-    {
-      id: "humble",
-      era: "Catalog peak",
-      year: "2017–2018",
-      title: "HUMBLE.",
-      body: "Kendrick Lamar’s HUMBLE., produced by Mike WiLL Made-It, won the Grammy for Best Rap Song in 2018. Formation, Black Beatles, and the Creed II soundtrack sit in the same stretch of the catalog."
-    },
-    {
-      id: "drive",
-      era: "The hard drive",
-      year: "2018",
+  vaultStories: {
+    "hard-drive-2018": {
+      eyebrow: "The Vault · 2018",
       title: "I am the hard drive",
-      body: "His music hard drives and the backup were stolen around 2018. He stepped back, moved into real estate, and bought the Atlanta studio. His own words: “I tappd out for a second when all my hard drives got stolen in 2018, then I realized I am the hard drive.”"
+      secondary:
+        "The music hard drives and the backup were stolen around 2018, then recovered. He stepped back, bought the Atlanta studio, and came back with R3SET. His line: “I tappd out for a second when all my hard drives got stolen in 2018, then I realized I am the hard drive.”"
     },
-    {
-      id: "r3set",
-      era: "The reset",
-      year: "2026",
-      title: "R3SET @ 874",
-      body: "R3SET arrived March 20, 2026, on Ear Drummer / Giant Music. Fifteen tracks, including @ 874 with Hunxho and 2 Chainz. Recorded at the warehouse he opened as The Wxllxm Culture Center. A deluxe edition, R3SET EXT3ND3D, is linked from the official site."
+    "grammy-wall-left": {
+      eyebrow: "The Vault · Hardware",
+      title: "Grammy & platinum",
+      secondary:
+        "HUMBLE. took Best Rap Song in 2018. Formation and Lemonade sit in the same archive, with the EarDrummers trophy wall holding the plaques from that run."
+    },
+    "grammy-wall-right": {
+      eyebrow: "The Vault · Certifications",
+      title: "Multi-platinum alcove",
+      secondary:
+        "Billboard and RIAA certifications for the singles and albums that moved through this building: Black Beatles, Pour It Up, 23, and the records that followed."
     }
-  ],
-  roster: [
-    { name: "Mike WiLL Made-It", role: "Founder" },
-    { name: "Rae Sremmurd", role: "Swae Lee · Slim Jxmmi" },
-    { name: "Trouble", role: "In memoriam" },
-    { name: "Eearz", role: "Roster" },
-    { name: "Two-9", role: "Roster" },
-    { name: "Shotta Spence", role: "Roster" },
-    { name: "Andréa", role: "Roster" },
-    { name: "Rico Pressley", role: "Roster" }
-  ],
-  producers: ["30 Roc", "Pluss", "Melz", "Resource", "True Beatzz", "MGFMYLES", "Shawn Ferrari", "DJ Fu", "Lifted"],
-  products: [
-    {
-      id: "polo-black",
-      house: "Made-It Pro",
-      name: "The MXP Golf Polo",
-      detail: "Black · golf capsule",
-      colorway: "Black",
-      group: "polo",
-      fabric: "Performance pique",
-      price: "$110",
-      href: "https://made-itpro.com/products/first-round-polo-2",
-      rail: "left"
+  },
+  roomCaptions: {
+    exterior: {
+      eyebrow: "The Wxllxm · Atlanta",
+      title: "@ 874",
+      secondary: "874 Joseph E. Lowery Blvd NW. The warehouse, the culture center, the headquarters."
     },
-    {
-      id: "polo-white",
-      house: "Made-It Pro",
-      name: "The MXP Golf Polo",
-      detail: "White · golf capsule",
-      colorway: "White",
-      group: "polo",
-      fabric: "Performance pique",
-      price: "$110",
-      href: "https://made-itpro.com/products/first-round-polo-1",
-      rail: "left"
+    atrium: {
+      eyebrow: "EarDrummers Headquarters",
+      title: "Three rooms",
+      secondary: "Control Room A, The Vault, and The Pro Shop. Walk a doorway."
     },
-    {
-      id: "qzip-black",
-      house: "Made-It Pro",
-      name: "The MXP Quarter Zip",
-      detail: "Black",
-      colorway: "Black",
-      group: "qzip",
-      fabric: "Brushed stretch knit",
-      price: "$150",
-      href: "https://made-itpro.com/products/the-mdx-quarter-zip-black",
-      rail: "left"
+    board: {
+      eyebrow: "Control Room A",
+      title: "Mike WiLL Made-It",
+      secondary: "Seated behind the SSL 4000 G+. Touch Mike, the console, the monitors, or the plaques."
     },
-    {
-      id: "qzip-grey",
-      house: "Made-It Pro",
-      name: "The MXP Quarter Zip",
-      detail: "Grey",
-      colorway: "Grey",
-      group: "qzip",
-      fabric: "Brushed stretch knit",
-      price: "$150",
-      href: "https://made-itpro.com/products/the-mdx-quarter-zip-grey",
-      rail: "left"
+    vault: {
+      eyebrow: "EarDrummers Archive",
+      title: "The Vault",
+      secondary: "Lift a sleeve from the crate, or read the hard-drive vitrine and the Grammy niches."
     },
-    {
-      id: "club-black",
-      house: "Made-It Pro",
-      name: "The MXP Club Tee",
-      detail: "Black",
-      colorway: "Black",
-      group: "club",
-      fabric: "Heavy cotton jersey",
-      price: "$65",
-      href: "https://made-itpro.com/products/the-mdx-club-tee-black",
-      rail: "left"
-    },
-    {
-      id: "cap",
-      house: "Made-It Pro",
-      name: "The MXP Golf Cap",
-      detail: "Black",
-      colorway: "Black",
-      group: "cap",
-      fabric: "Structured twill",
-      price: "$60",
-      href: "https://made-itpro.com/products/mxp-club-cap-001",
-      rail: "left"
-    },
-    {
-      id: "hard-drive",
-      house: "MWM",
-      name: "MWM Hard Drive Tee",
-      detail: "The hard-drive story, worn",
-      colorway: "Black",
-      group: "hard-drive",
-      fabric: "Heavy cotton jersey",
-      price: "$65",
-      href: "https://mikewillmadeit.shop/products/mwm-hard-drive-tee",
-      rail: "counter"
-    },
-    {
-      id: "r3set-tee",
-      house: "MWM",
-      name: "R3SET Tee",
-      detail: "R3SET",
-      price: "$65",
-      href: "https://mikewillmadeit.shop/products/r3set-tee",
-      rail: "counter"
-    },
-    {
-      id: "tim3",
-      house: "MWM",
-      name: "MWM TIM3 Tee",
-      detail: "R3SET era",
-      price: "$65",
-      href: "https://mikewillmadeit.shop/products/mwm-tim3-tee",
-      rail: "counter"
-    },
-    {
-      id: "shorts",
-      house: "MWM",
-      name: "R3SET Sweat Shorts",
-      detail: "3/4 length",
-      price: "$110",
-      href: "https://mikewillmadeit.shop/products/r3set-sweat-shorts",
-      rail: "counter"
-    },
-    {
-      id: "zip",
-      house: "MWM",
-      name: "R3SET Zip Hoodie",
-      detail: "R3SET",
-      price: "$125",
-      href: "https://mikewillmadeit.shop/products/r3set-zip-hoodie",
-      rail: "counter"
-    },
-    {
-      id: "backwoods-tee",
-      house: "MWM",
-      name: "R3SET Backwoods Tee",
-      detail: "Backwoods",
-      price: "$65",
-      href: "https://mikewillmadeit.shop/products/r3set-backwoods-tee",
-      rail: "counter"
-    },
-    {
-      id: "beanie",
-      house: "MWM",
-      name: "R3SET Backwoods Beanie",
-      detail: "One size",
-      price: "$45",
-      href: "https://mikewillmadeit.shop/products/backwoods-r3set-beanie",
-      rail: "counter"
-    },
-    {
-      id: "mwm1",
-      house: "MWM",
-      name: "MWM 1",
-      detail: "Heavyweight Virgil Tweet pullover hoodie",
-      price: "$100",
-      href: "https://mikewillmadeit.shop/products/untitled-jan30_21-49",
-      rail: "counter"
-    },
-    {
-      id: "mwm15",
-      house: "MWM",
-      name: "MWM 1.5",
-      detail: "Heavyweight Virgil Tweet zip hoodie",
-      price: "$110",
-      href: "https://mikewillmadeit.shop/products/general-clothes-example-product-1",
-      rail: "counter"
+    proshop: {
+      eyebrow: "Made-It Pro · MWM",
+      title: "The Pro Shop",
+      secondary: "Eight garments on the walnut rail. Slide to rearrange, pull to inspect."
     }
-  ]
+  }
 };

@@ -2,7 +2,7 @@
 
 Interactive cinematic world for Mike WiLL Made-It × EarDrummers Entertainment.
 
-- `/` — fan world: 874 arrival, Atrium Hub, THE BOARD, THE VAULT, THE PRO SHOP
+- `/` — fan world: 874 arrival, Atrium Hub, Control Room A, The Vault, The Pro Shop
 - `/walkthrough/` — executive walkthrough
 
 ## GitHub Pages

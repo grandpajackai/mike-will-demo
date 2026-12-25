@@ -6,7 +6,7 @@
     <title>@ 874 · The EarDrummers Headquarters</title>
     <meta
       name="description"
-      content="Arrive at The Wxllxm, 874 Joseph E. Lowery Blvd NW. Enter the EarDrummers headquarters: THE BOARD, THE VAULT, and THE PRO SHOP."
+      content="Arrive at The Wxllxm, 874 Joseph E. Lowery Blvd NW. Enter Control Room A, The Vault, and The Pro Shop."
     />
     <link rel="stylesheet" href="css/world.css" />
   </head>
@@ -17,45 +17,48 @@
         <img data-plate class="plate is-on" alt="The Wxllxm, 874" />
         <video data-video="a" class="reel" muted playsinline preload="auto"></video>
         <video data-video="b" class="reel" muted playsinline preload="auto"></video>
+        <canvas id="rack" class="rack-canvas" hidden></canvas>
+        <canvas id="inspect-canvas" class="rack-canvas inspect-canvas" hidden></canvas>
+        <div id="vault-layer" class="vault-layer" hidden></div>
         <div id="hotspots" class="hotspots"></div>
         <div id="interact" class="interact"></div>
-        <aside id="drawer" class="drawer" hidden></aside>
+        <div id="hook-marker" class="hook-marker" hidden></div>
       </div>
     </div>
 
-    <header class="topbar">
-      <button id="back" class="hairline-btn" type="button" hidden>Back to Atrium</button>
-      <p class="mark">874 · EARDRUMMERS</p>
-      <div class="topbar-actions">
-        <button id="mute-btn" class="hairline-btn" type="button" hidden aria-pressed="false">Sound on</button>
-        <button id="menu-btn" class="hairline-btn" type="button" aria-expanded="false" aria-controls="menu">
-          Menu
-        </button>
-      </div>
-    </header>
+    <a id="back" class="back-link" href="#atrium" hidden>← @ 874</a>
+    <button id="view-all" class="view-all" type="button" hidden>View all 8</button>
+    <button id="mwm" class="mwm-mark" type="button" aria-haspopup="dialog" aria-controls="rooms">MWM</button>
 
-    <nav id="menu" class="menu" hidden>
+    <dialog id="rooms" class="rooms-dialog">
+      <p class="rooms-kicker">@ 874</p>
       <button type="button" data-go="exterior">874 Exterior</button>
       <button type="button" data-go="atrium">Atrium</button>
-      <button type="button" data-go="board">The Board</button>
+      <button type="button" data-go="board">Control Room A</button>
       <button type="button" data-go="vault">The Vault</button>
       <button type="button" data-go="proshop">The Pro Shop</button>
       <a href="walkthrough/">Walkthrough</a>
-    </nav>
+    </dialog>
+
+    <aside id="collection" class="collection" hidden>
+      <p class="collection-kicker">The Pro Shop</p>
+      <h2>Eight pieces on the rail</h2>
+      <div id="collection-grid" class="collection-grid"></div>
+    </aside>
+
+    <div id="caption" class="caption" hidden>
+      <p class="caption-eyebrow"></p>
+      <h1 class="caption-title"></h1>
+      <p class="caption-secondary"></p>
+      <p class="caption-links"></p>
+    </div>
 
     <p id="hint" class="hint">Swipe up or open the door</p>
 
-    <nav id="strip" class="strip" aria-label="Headquarters">
-      <button type="button" data-go="exterior">874</button>
-      <button type="button" data-go="atrium">Atrium</button>
-      <button type="button" data-go="board">The Board</button>
-      <button type="button" data-go="vault">The Vault</button>
-      <button type="button" data-go="proshop">The Pro Shop</button>
-      <a href="walkthrough/">Walkthrough</a>
-    </nav>
-
     <script src="js/catalog.js"></script>
     <script src="js/cinema.js"></script>
+    <script src="js/rack.js"></script>
+    <script src="js/vault.js"></script>
     <script src="js/world.js"></script>
   </body>
 </html>
