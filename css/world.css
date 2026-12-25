@@ -456,7 +456,7 @@ body[data-viewport="mobile"][data-scene="vault"] .shop-edge {
 body[data-viewport="mobile"][data-scene="board"] .plate,
 body[data-viewport="mobile"][data-scene="board"] .hold,
 body[data-viewport="mobile"][data-scene="board"] .reel {
-  object-position: var(--board-x, 60.5%) var(--board-y, 46%);
+  object-position: var(--board-x, 50%) var(--board-y, 46%);
 }
 
 body[data-board-panning="true"] .plate,
@@ -478,5 +478,12 @@ body[data-board-panning="true"] .reel {
 
   .caption-title {
     font-size: clamp(30px, 9vw, 42px);
+  }
+}
+
+/* Pass 6: keep the hint clear of the lower-left editorial block on phones. */
+@media (max-width: 820px), (max-aspect-ratio: 1/1) {
+  .hint {
+    bottom: calc(max(8%, calc(var(--safe-bottom) + 46px)) + 160px);
   }
 }
