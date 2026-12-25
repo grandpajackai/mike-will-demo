@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Playwright QA for Pass 4 @ 874 Control Room A living video."""
+"""Playwright QA for Pass 5 @ 874 flagship exterior and Control Room A."""
 
 from __future__ import annotations
 
@@ -85,6 +85,28 @@ def sample_media(page, selector):
     )
 
 
+def stage_brightness(page):
+    return page.evaluate(
+        """() => {
+          const layers = [
+            ...document.querySelectorAll('video.reel.is-on, img.hold.is-on, img.plate.is-on, [data-plate]')
+          ];
+          let best = 0;
+          for (const el of layers) {
+            const c = document.createElement('canvas');
+            c.width = 32; c.height = 18;
+            const ctx = c.getContext('2d');
+            try { ctx.drawImage(el, 0, 0, 32, 18); } catch (err) { continue; }
+            const data = ctx.getImageData(0, 0, 32, 18).data;
+            let sum = 0;
+            for (let i = 0; i < data.length; i += 4) sum += data[i] + data[i+1] + data[i+2];
+            best = Math.max(best, sum / (32 * 18));
+          }
+          return best;
+        }"""
+    )
+
+
 def assert_not_black(page, label):
     sample = sample_media(page, "[data-plate]")
     if sample < 8:
@@ -99,6 +121,68 @@ def assert_not_black(page, label):
         video_sample = sample_media(page, "video.reel.is-on")
         if video_sample < 8:
             raise AssertionError(f"{label} living video looks like a black frame: {video_sample}")
+    visible = stage_brightness(page)
+    if visible < 8:
+        raise AssertionError(f"{label} visible stage looks like a black frame: {visible}")
+
+
+def assert_open_plates_load(page, label):
+    result = page.evaluate(
+        """async () => {
+          const files = [
+            'assets/images/exterior-874-open-desktop.png',
+            'assets/images/exterior-874-open-mobile.png'
+          ];
+          const out = [];
+          for (const src of files) {
+            const img = new Image();
+            img.src = src;
+            await img.decode();
+            const c = document.createElement('canvas');
+            c.width = 32; c.height = 18;
+            const ctx = c.getContext('2d');
+            ctx.drawImage(img, 0, 0, 32, 18);
+            const data = ctx.getImageData(0, 0, 32, 18).data;
+            let sum = 0;
+            for (let i = 0; i < data.length; i += 4) sum += data[i] + data[i+1] + data[i+2];
+            out.push({ src, w: img.naturalWidth, h: img.naturalHeight, avg: sum / (32 * 18) });
+          }
+          return out;
+        }"""
+    )
+    for item in result:
+        if item["w"] < 700 or item["h"] < 700 or item["avg"] < 8:
+            raise AssertionError(f"{label} open plate failed: {item}")
+
+
+def enter_atrium_checking_frames(page, label):
+    page.click("[data-hotspot='enter874']")
+    saw_arrival = False
+    deadline_ms = 20000
+    elapsed = 0
+    while elapsed < deadline_ms:
+        state = page.evaluate(
+            """() => ({
+              scene: document.body.dataset.scene,
+              ready: document.body.dataset.ready,
+              live: [...document.querySelectorAll('video.reel.is-on')].map(v => v.currentSrc || v.getAttribute('src') || '')
+            })"""
+        )
+        visible = stage_brightness(page)
+        if visible < 8:
+            raise AssertionError(f"{label} black frame during arrival: {visible} {state}")
+        if any("arrival-walkin-desktop.mp4" in src for src in state["live"]):
+            saw_arrival = True
+        if state["scene"] == "atrium" and state["ready"] == "true":
+            break
+        page.wait_for_timeout(180)
+        elapsed += 180
+    else:
+        raise AssertionError(f"{label} arrival never reached atrium")
+    if not saw_arrival:
+        raise AssertionError(f"{label} arrival-walkin-desktop.mp4 never became visible")
+    wait_ready(page, "atrium")
+    assert_not_black(page, f"{label} atrium after arrival")
 
 
 def wait_board_video(page, timeout=20000):
@@ -255,11 +339,22 @@ def run_viewport(browser, name, size):
     page.goto(BASE + "/", wait_until="networkidle")
     wait_ready(page, "exterior")
     page.wait_for_timeout(250)
+    exterior = page.evaluate(
+        """() => ({
+          plate: document.querySelector('[data-plate]').getAttribute('src') || '',
+          enter: Boolean(document.querySelector("[data-hotspot='enter874']"))
+        })"""
+    )
+    expect_plate = "exterior-874-mobile.png" if name == "390" else "exterior-874-desktop.png"
+    if expect_plate not in exterior["plate"] or not exterior["enter"]:
+        raise AssertionError(f"{name} closed exterior plate wrong: {exterior}")
+    assert_not_black(page, f"{name} exterior closed")
+    assert_open_plates_load(page, f"{name} exterior")
     shot(page, f"{prefix}_exterior.png")
+    shot(page, f"{name}_exterior_flagship.png")
     assert_no_side_panels(page, f"{name} exterior")
 
-    page.click("[data-hotspot='enter874']")
-    wait_ready(page, "atrium")
+    enter_atrium_checking_frames(page, f"{name} arrival")
     page.wait_for_timeout(250)
     shot(page, f"{prefix}_atrium.png")
 
@@ -452,6 +547,21 @@ def run_viewport(browser, name, size):
     if atrium["scene"] != "atrium" or not (atrium["board"] and atrium["vault"] and atrium["proshop"]):
         raise AssertionError(f"{name} back navigation to atrium failed: {atrium}")
     shot(page, f"{prefix}_atrium_return.png")
+
+    page.click("#back")
+    wait_ready(page, "exterior")
+    page.wait_for_timeout(250)
+    exited = page.evaluate(
+        """() => ({
+          scene: document.body.dataset.scene,
+          plate: document.querySelector('[data-plate]').getAttribute('src') || '',
+          enter: Boolean(document.querySelector("[data-hotspot='enter874']"))
+        })"""
+    )
+    if exited["scene"] != "exterior" or expect_plate not in exited["plate"] or not exited["enter"]:
+        raise AssertionError(f"{name} exit navigation to exterior failed: {exited}")
+    assert_not_black(page, f"{name} exterior after exit")
+    shot(page, f"{prefix}_exterior_return.png")
 
     page.goto(BASE + "/walkthrough/", wait_until="networkidle")
     shot(page, f"{prefix}_walkthrough.png")
