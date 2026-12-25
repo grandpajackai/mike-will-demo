@@ -1,0 +1,103 @@
+{
+  "plate": "assets/board-mike-desktop.jpg",
+  "width": 1280,
+  "height": 720,
+  "hotspots": [
+    {
+      "id": "mike-will",
+      "label": "Mike WiLL Made-It",
+      "role": "Founder · EarDrummers · Atlanta, GA",
+      "headX": 0.605,
+      "headY": 0.41,
+      "center": {
+        "x": 760,
+        "y": 420,
+        "nx": 0.594,
+        "ny": 0.583
+      },
+      "bbox": {
+        "x": 540,
+        "y": 215,
+        "w": 450,
+        "h": 400,
+        "nx": 0.422,
+        "ny": 0.299,
+        "nw": 0.352,
+        "nh": 0.556
+      }
+    },
+    {
+      "id": "ssl-console",
+      "label": "SSL 4000 G+ Console",
+      "role": "Control Room A · Analog Mixing Board",
+      "center": {
+        "x": 420,
+        "y": 635,
+        "nx": 0.328,
+        "ny": 0.882
+      },
+      "bbox": {
+        "x": 0,
+        "y": 560,
+        "w": 1280,
+        "h": 160,
+        "nx": 0,
+        "ny": 0.778,
+        "nw": 1,
+        "nh": 0.222
+      }
+    },
+    {
+      "id": "plaque-wall",
+      "label": "RIAA Gold & Platinum Wall",
+      "role": "Chart-Topping Productions & Billboard #1s",
+      "center": {
+        "x": 1145,
+        "y": 240,
+        "nx": 0.895,
+        "ny": 0.333
+      },
+      "bbox": {
+        "x": 1030,
+        "y": 40,
+        "w": 250,
+        "h": 380,
+        "nx": 0.805,
+        "ny": 0.056,
+        "nw": 0.195,
+        "nh": 0.528
+      }
+    },
+    {
+      "id": "studio-monitors",
+      "label": "Main Studio Monitors",
+      "role": "Flush-Mounted Control Room A Acoustics",
+      "center": {
+        "x": 320,
+        "y": 255,
+        "nx": 0.25,
+        "ny": 0.354
+      },
+      "bbox": {
+        "x": 260,
+        "y": 175,
+        "w": 135,
+        "h": 160,
+        "nx": 0.203,
+        "ny": 0.243,
+        "nw": 0.105,
+        "nh": 0.222
+      },
+      "secondaryBbox": {
+        "x": 860,
+        "y": 175,
+        "w": 130,
+        "h": 160,
+        "nx": 0.672,
+        "ny": 0.243,
+        "nw": 0.102,
+        "nh": 0.222
+      }
+    }
+  ]
+}

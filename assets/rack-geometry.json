@@ -1,0 +1,98 @@
+{
+  "plate": "assets/proshop-rack-room.jpg",
+  "width": 1280,
+  "height": 720,
+  "railLine": {
+    "x0": 405,
+    "y0": 160,
+    "x1": 714,
+    "y1": 210,
+    "slope": 0.1618
+  },
+  "mobileCrop": {
+    "left": 340,
+    "width": 420
+  },
+  "slots": [
+    {
+      "index": 0,
+      "slug": "mxp-quarter-zip",
+      "title": "The MXP Quarter Zip",
+      "color": "Black",
+      "x": 432,
+      "hookY": 164,
+      "garmentHeight": 430,
+      "image": "assets/merch-hanging/mxp-quarter-zip.webp"
+    },
+    {
+      "index": 1,
+      "slug": "mxp-club-tee",
+      "title": "The MXP Club Tee",
+      "color": "Forest Green",
+      "x": 474,
+      "hookY": 171,
+      "garmentHeight": 415,
+      "image": "assets/merch-hanging/mxp-club-tee.webp"
+    },
+    {
+      "index": 2,
+      "slug": "mxp-golf-cardigan",
+      "title": "The MXP Golf Cardigan",
+      "color": "Cream / Green",
+      "x": 514,
+      "hookY": 178,
+      "garmentHeight": 400,
+      "image": "assets/merch-hanging/mxp-golf-cardigan.webp"
+    },
+    {
+      "index": 3,
+      "slug": "mwm-hard-drive-tee",
+      "title": "MWM Hard Drive Heavyweight Tee",
+      "color": "Washed Black",
+      "x": 552,
+      "hookY": 184,
+      "garmentHeight": 386,
+      "image": "assets/merch-hanging/mwm-hard-drive-tee.webp"
+    },
+    {
+      "index": 4,
+      "slug": "r3set-heavyweight-hoodie",
+      "title": "R3SET Heavyweight Hoodie",
+      "color": "Obsidian",
+      "x": 589,
+      "hookY": 190,
+      "garmentHeight": 372,
+      "image": "assets/merch-hanging/r3set-heavyweight-hoodie.webp"
+    },
+    {
+      "index": 5,
+      "slug": "mwm-tim3-longsleeve",
+      "title": "MWM TIM3 Longsleeve",
+      "color": "Charcoal",
+      "x": 624,
+      "hookY": 195,
+      "garmentHeight": 358,
+      "image": "assets/merch-hanging/mwm-tim3-longsleeve.webp"
+    },
+    {
+      "index": 6,
+      "slug": "mxp-country-club-varsity",
+      "title": "MXP Country Club Varsity Jacket",
+      "color": "Emerald / Cream",
+      "x": 658,
+      "hookY": 201,
+      "garmentHeight": 344,
+      "image": "assets/merch-hanging/mxp-country-club-varsity.webp"
+    },
+    {
+      "index": 7,
+      "slug": "eardrummers-studio-crewneck",
+      "title": "EarDrummers Studio Crewneck",
+      "color": "Vintage Black",
+      "x": 690,
+      "hookY": 206,
+      "garmentHeight": 330,
+      "image": "assets/merch-hanging/eardrummers-studio-crewneck.webp"
+    }
+  ]
+}
