@@ -326,11 +326,14 @@
 
     meshFor(g, inspect) {
       const home = this.hookPoint(g.hook);
+      const viewW = this.inspectCanvas.clientWidth || this.canvas.clientWidth || window.innerWidth;
+      const viewH = this.inspectCanvas.clientHeight || this.canvas.clientHeight || window.innerHeight;
+      const isNarrow = viewW < 760 || viewW < viewH;
       const origin = inspect
-        ? { x: this.geom.width * 0.5, y: this.geom.height * 0.18 }
+        ? (isNarrow ? this.screenToPlate(viewW * 0.5, viewH * 0.15) : { x: this.geom.width * 0.5, y: this.geom.height * 0.18 })
         : { x: g.x, y: home.y - g.lift };
       const yaw = inspect ? this.inspectYaw : REST_YAW;
-      const scale = inspect ? 1.18 : 1;
+      const scale = inspect ? (isNarrow ? 0.94 : 1.18) : 1;
       const cy = inspect ? Math.cos(yaw) : 0.52;
       const sy = Math.sin(yaw);
       const positions = [];

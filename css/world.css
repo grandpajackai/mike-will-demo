@@ -207,10 +207,10 @@ img {
   letter-spacing: 0.22em;
   text-transform: uppercase;
   font-size: 10px;
-  color: rgba(231, 219, 203, 0.78);
+  color: rgba(243, 234, 222, 0.9);
   pointer-events: none;
   text-align: center;
-  text-shadow: 0 2px 7px #000, 0 1px 21px #050301;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.96), 0 2px 14px rgba(0, 0, 0, 0.92), 0 0 28px rgba(0, 0, 0, 0.85);
   transition: opacity 480ms ease;
 }
 
@@ -228,7 +228,7 @@ img {
   border: 0;
   padding: 0;
   pointer-events: none;
-  text-shadow: 0 2px 7px #000, 0 1px 21px #050301;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95), 0 2px 10px rgba(0, 0, 0, 0.9), 0 1px 24px rgba(5, 3, 1, 0.95);
 }
 
 .caption-links,
@@ -485,5 +485,17 @@ body[data-board-panning="true"] .reel {
 @media (max-width: 820px), (max-aspect-ratio: 1/1) {
   .hint {
     bottom: calc(max(8%, calc(var(--safe-bottom) + 46px)) + 160px);
+  }
+}
+
+/* Pass 7: lift mobile exterior hint onto the dark matte garage door above the Rolls grille. */
+@media (max-width: 820px), (max-aspect-ratio: 1/1) {
+  body[data-scene="exterior"] .hint {
+    bottom: auto;
+    top: 56%;
+    white-space: nowrap;
+    max-width: 92vw;
+    color: rgba(248, 240, 228, 0.94);
+    text-shadow: 0 1px 5px rgba(0, 0, 0, 0.98), 0 2px 16px rgba(0, 0, 0, 0.95), 0 0 30px rgba(0, 0, 0, 0.9);
   }
 }
