@@ -81,6 +81,10 @@ img {
   z-index: 3;
 }
 
+.reel.is-front {
+  z-index: 5;
+}
+
 .plate.is-on,
 .hold.is-on,
 .reel.is-on {
@@ -101,6 +105,12 @@ img {
   height: 100%;
   pointer-events: auto;
   touch-action: none;
+  opacity: 1;
+  transition: opacity 260ms ease, filter 420ms ease;
+}
+
+.rack-canvas.is-entering {
+  opacity: 0;
 }
 
 .inspect-canvas {
@@ -158,16 +168,23 @@ img {
 .mwm-mark {
   position: fixed;
   z-index: 22;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
   background: none;
   border: 0;
-  padding: 0;
+  padding: 12px 14px;
+  margin: -12px -14px;
   letter-spacing: 0.18em;
   text-transform: uppercase;
   font-size: 11px;
-  color: rgba(231, 219, 203, 0.86);
+  color: rgba(231, 219, 203, 0.88);
   text-decoration: none;
   text-shadow: 0 2px 7px #000, 0 1px 21px #050301;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .back-link {
@@ -228,7 +245,7 @@ img {
   border: 0;
   padding: 0;
   pointer-events: none;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95), 0 2px 10px rgba(0, 0, 0, 0.9), 0 1px 24px rgba(5, 3, 1, 0.95);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.98), 0 2px 10px rgba(0, 0, 0, 0.95), 0 2px 26px rgba(5, 3, 1, 0.98);
 }
 
 .caption-links,
@@ -269,14 +286,20 @@ img {
 
 .caption-links a,
 .caption-links button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   background: none;
   border: 0;
-  padding: 0 0 1px;
-  border-bottom: 1px solid currentColor;
-  text-decoration: none;
+  padding: 12px 0;
+  margin: -12px 0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
   font-size: 13px;
   color: #e7dbcb;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .rooms-dialog {
@@ -295,11 +318,11 @@ img {
 .rooms-dialog[open] {
   position: fixed;
   right: 7vw;
-  bottom: max(52px, calc(var(--safe-bottom) + 48px));
+  bottom: max(58px, calc(var(--safe-bottom) + 52px));
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 0;
 }
 
 .rooms-kicker,
@@ -313,6 +336,9 @@ img {
 
 .rooms-dialog button,
 .rooms-dialog a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
   background: none;
   border: 0;
   text-align: left;
@@ -320,9 +346,10 @@ img {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   font-size: 11px;
-  padding: 0;
+  padding: 4px 0;
   cursor: pointer;
   text-shadow: 0 2px 7px #000, 0 1px 21px #050301;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .collection {
@@ -498,4 +525,39 @@ body[data-board-panning="true"] .reel {
     color: rgba(248, 240, 228, 0.94);
     text-shadow: 0 1px 5px rgba(0, 0, 0, 0.98), 0 2px 16px rgba(0, 0, 0, 0.95), 0 0 30px rgba(0, 0, 0, 0.9);
   }
+}
+
+/* Pass 8: collection close control & centered mobile/tablet arrival walk-in */
+.collection-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.collection-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  background: none;
+  border: 0;
+  padding: 10px 12px;
+  margin: -10px -12px 0 0;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-size: 11px;
+  color: rgba(231, 219, 203, 0.88);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body[data-viewport="mobile"][data-cutscene="arrival"] .reel,
+body[data-viewport="mobile"][data-cutscene="arrival"] .hold {
+  object-position: 50% 50%;
+}
+
+.reel.is-fast {
+  transition: opacity 140ms ease, filter 420ms ease, transform 520ms ease, object-position 520ms ease;
 }

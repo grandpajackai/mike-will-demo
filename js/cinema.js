@@ -100,6 +100,7 @@
       this.loopToken = 0;
       this.gen = 0;
       this.busy = false;
+      this.preloadedVideos = new Map();
       this.videos.forEach((video) => {
         video.muted = true;
         video.playsInline = true;
@@ -124,6 +125,16 @@
 
     stale(gen) {
       return gen !== this.gen;
+    }
+
+    preloadVideo(src) {
+      if (!src || this.preloadedVideos.has(src)) return;
+      const v = document.createElement("video");
+      v.muted = true;
+      v.playsInline = true;
+      v.preload = "auto";
+      v.src = src;
+      this.preloadedVideos.set(src, v);
     }
 
     abort() {
@@ -180,12 +191,12 @@
     }
 
     hideVideo(video) {
-      video.classList.remove("is-on", "is-front");
+      video.classList.remove("is-on", "is-front", "is-fast");
       video.pause();
     }
 
     async prepare(video, src, loop) {
-      video.classList.remove("is-on", "is-front");
+      video.classList.remove("is-on", "is-front", "is-fast");
       video.loop = Boolean(loop);
       video.playbackRate = 1;
       if (video.getAttribute("src") !== src) {
@@ -209,20 +220,24 @@
       await waitForPresentedFrame(video);
     }
 
-    async dissolveTo(video, gen) {
+    async dissolveTo(video, gen, dissolveMs) {
+      const ms = typeof dissolveMs === "number" ? dissolveMs : DISSOLVE_MS;
       const outgoing = this.live;
+      if (ms < DISSOLVE_MS) video.classList.add("is-fast");
       video.classList.add("is-front");
       video.classList.add("is-on");
-      await wait(DISSOLVE_MS);
+      if (ms > 0) await wait(ms);
       if (this.stale(gen)) return;
       if (outgoing !== video) this.hideVideo(outgoing);
+      video.classList.remove("is-fast");
       this.active = this.videos.indexOf(video);
       this.mode = "video";
       this.hold.classList.remove("is-on");
       this.plate.classList.add("is-on");
     }
 
-    async playCutscene(src, nextPlate) {
+    async playCutscene(src, nextPlate, opts) {
+      const options = opts || {};
       const gen = ++this.gen;
       this.loopToken += 1;
       this.busy = true;
@@ -234,7 +249,7 @@
       const incoming = this.mode === "video" ? this.idle : this.live;
       await this.prepare(incoming, src, false);
       if (this.stale(gen)) return;
-      await this.dissolveTo(incoming, gen);
+      await this.dissolveTo(incoming, gen, options.dissolveMs);
       if (this.stale(gen)) return;
       await new Promise((resolve) => {
         const done = () => {
@@ -275,13 +290,14 @@
         if (this.stale(gen) || token !== this.loopToken) return;
         this.plate.classList.add("is-on");
         const incoming = this.mode === "video" ? this.idle : this.live;
-        await this.prepare(incoming, src, false);
+        // Native forward-only loop: all idle clips have verified <2.0 MAE wrap continuity,
+        // avoiding any dual-video crossfade double-exposure ghosting on wrap.
+        await this.prepare(incoming, src, true);
         if (this.stale(gen) || token !== this.loopToken) return;
         incoming.playbackRate = 1;
         await this.dissolveTo(incoming, gen);
         if (this.stale(gen) || token !== this.loopToken) return;
         this.plate.classList.add("is-on");
-        this.watchLoop(incoming, src, token, gen);
       } catch (err) {
         if (this.stale(gen) || token !== this.loopToken) return;
         this.videos.forEach((video) => this.hideVideo(video));
@@ -289,30 +305,6 @@
         this.mode = "plate";
         throw err;
       }
-    }
-
-    watchLoop(video, src, token, gen) {
-      const tick = async () => {
-        if (token !== this.loopToken || this.stale(gen)) return;
-        if (video.duration && video.currentTime >= video.duration - 0.42) {
-          const incoming = this.idle;
-          try {
-            await this.prepare(incoming, src, false);
-            if (token !== this.loopToken || this.stale(gen)) return;
-            incoming.playbackRate = 1;
-            await this.dissolveTo(incoming, gen);
-            this.plate.classList.add("is-on");
-            this.watchLoop(incoming, src, token, gen);
-          } catch (err) {
-            video.loop = true;
-            video.playbackRate = 1;
-            video.play().catch(() => {});
-          }
-          return;
-        }
-        requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
     }
 
     stopLoop() {

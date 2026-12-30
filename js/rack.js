@@ -114,6 +114,7 @@
       this.raf = 0;
       this.pointer = null;
       this.onCaption = null;
+      this.onReturn = null;
       this.onMode = null;
       this.marker = document.getElementById("hook-marker");
     }
@@ -490,6 +491,7 @@
       document.body.dataset.rackMode = "idle";
       this.inspectCanvas.hidden = true;
       this.emitMode();
+      if (this.onReturn) this.onReturn();
     }
 
     seatSlide(hook) {

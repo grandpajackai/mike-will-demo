@@ -14,6 +14,8 @@
   const roomsDialog = document.getElementById("rooms");
   const collectionEl = document.getElementById("collection");
   const collectionGrid = document.getElementById("collection-grid");
+  const collectionCloseBtn = document.getElementById("collection-close");
+  const preloadImages = [];
   const captionEl = document.getElementById("caption");
   const hintEl = document.getElementById("hint");
 
@@ -366,6 +368,7 @@
   }
 
   async function renderProshop() {
+    rackCanvas.classList.add("is-entering");
     rackCanvas.hidden = false;
     if (!rack) {
       rack = new window.RackEngine(rackCanvas, inspectCanvas);
@@ -373,6 +376,7 @@
         fadeHint();
         garmentCaption(item);
       };
+      rack.onReturn = () => roomCaption("proshop");
       rack.bind();
       rackCanvas.addEventListener("pointerdown", fadeHint);
       inspectCanvas.addEventListener("pointerdown", fadeHint);
@@ -380,6 +384,7 @@
     }
     rack.start();
     rack.emitMode();
+    requestAnimationFrame(() => rackCanvas.classList.remove("is-entering"));
     roomCaption("proshop");
     fillCollection();
   }
@@ -401,8 +406,11 @@
 
   function renderVault() {
     vaultLayer.hidden = false;
-    if (!vault) vault = new window.VaultEngine(vaultLayer);
-    vaultLayer.addEventListener("pointerdown", fadeHint);
+    if (!vault) {
+      vault = new window.VaultEngine(vaultLayer);
+      vaultLayer.addEventListener("pointerdown", fadeHint);
+    }
+    vault.onClose = () => roomCaption("vault");
     vault.onCaption = (payload) => {
       fadeHint();
       if (payload.type === "cover") {
@@ -462,6 +470,7 @@
   async function settleScene(scene, opts) {
     const options = opts || {};
     state.scene = scene;
+    document.body.dataset.scene = scene;
     if (!options.silentHistory) writeHistory(scene, Boolean(options.replace));
     const plate = plateFor(scene);
     if (scene === "board" && state.mobile) {
@@ -492,14 +501,20 @@
     engine.abort();
     state.transitioning = true;
     document.body.dataset.ready = "false";
+    document.body.dataset.cutscene = "arrival";
     clearLayers();
+    showCaption(null);
     setHint("");
     try {
-      await engine.playCutscene(DATA.videos.arrival, plateFor("atrium"));
+      await engine.playCutscene(DATA.videos.arrival, plateFor("atrium"), {
+        dissolveMs: state.mobile ? 0 : 380
+      });
       if (token !== navToken) return;
+      document.body.dataset.cutscene = "";
       await settleScene("atrium", opts);
     } catch (err) {
       if (token !== navToken) return;
+      document.body.dataset.cutscene = "";
       await settleScene("atrium", opts);
     }
   }
@@ -514,7 +529,12 @@
     setHint("");
     try {
       if (state.scene === "exterior") {
-        await engine.playCutscene(DATA.videos.arrival, plateFor("atrium"));
+        document.body.dataset.cutscene = "arrival";
+        showCaption(null);
+        await engine.playCutscene(DATA.videos.arrival, plateFor("atrium"), {
+          dissolveMs: state.mobile ? 0 : 380
+        });
+        document.body.dataset.cutscene = "";
         if (token !== navToken) return;
         state.scene = "atrium";
       }
@@ -648,29 +668,35 @@
   }
 
   function preload() {
+    const pushImg = (src) => {
+      if (!src) return;
+      const img = new Image();
+      img.src = src;
+      preloadImages.push(img);
+    };
     Object.values(DATA.plates).forEach((pack) => {
-      const img = new Image();
-      img.src = state.mobile ? pack.mobile : pack.desktop;
+      pushImg(state.mobile ? pack.mobile : pack.desktop);
     });
-    if (boardIdleSrc()) {
-      const idle = document.createElement("video");
-      idle.muted = true;
-      idle.preload = "auto";
-      idle.src = boardIdleSrc();
-    }
-    DATA.garments.forEach((item) => {
-      const img = new Image();
-      img.src = item.image;
-    });
-    DATA.covers.forEach((item) => {
-      const img = new Image();
-      img.src = item.image;
+    engine.preloadVideo(DATA.videos.arrival);
+    if (!state.mobile && DATA.videos.idleAtrium) engine.preloadVideo(DATA.videos.idleAtrium);
+    if (boardIdleSrc()) engine.preloadVideo(boardIdleSrc());
+    DATA.garments.forEach((item) => pushImg(item.image));
+    DATA.covers.forEach((item) => pushImg(item.image));
+  }
+
+  if (collectionCloseBtn) {
+    collectionCloseBtn.addEventListener("click", () => {
+      collectionEl.hidden = true;
     });
   }
 
   backBtn.addEventListener("click", (event) => {
     event.preventDefault();
     fadeHint();
+    if (!collectionEl.hidden) {
+      collectionEl.hidden = true;
+      return;
+    }
     if (state.scene === "proshop" && rack && rack.mode === "inspect") {
       rack.returnInspect(rack.garments[rack.inspectIndex].hook);
       roomCaption("proshop");

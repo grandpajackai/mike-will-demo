@@ -98,6 +98,7 @@
       this.mode = "idle";
       this.pointer = null;
       this.onCaption = null;
+      this.onClose = null;
       this.raf = 0;
     }
 
@@ -114,6 +115,15 @@
       this.mode = "idle";
       this.pointer = null;
       this.layer.innerHTML = "";
+      if (!this.layerBound) {
+        this.layerBound = true;
+        this.layer.addEventListener("pointerdown", (event) => {
+          if (!this.openSlug) return;
+          if (event.target.closest(".shop-cover, .vault-hotspot")) return;
+          this.closeOpen();
+          if (this.onClose) this.onClose();
+        });
+      }
       this.nodes = covers.map((cover, index) => {
         const bin = document.createElement("div");
         bin.className = "shop-bin";
@@ -209,6 +219,7 @@
           x: event.clientX,
           y: event.clientY,
           index,
+          touch: event.pointerType !== "mouse",
           decided: null
         };
         try {
@@ -235,7 +246,11 @@
         const dy = event.clientY - this.pointer.y;
         if (this.pointer.decided === "browse" || (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy))) {
           this.browse(dx < 0 ? 1 : -1);
-        } else if (this.pointer.decided === "lift" || (-dy > 34 && Math.abs(dy) > Math.abs(dx)) || (Math.abs(dx) < 8 && Math.abs(dy) < 8)) {
+        } else if (
+          this.pointer.decided === "lift" ||
+          (-dy > 34 && Math.abs(dy) > Math.abs(dx)) ||
+          (Math.abs(dx) < (this.pointer.touch ? 14 : 10) && Math.abs(dy) < (this.pointer.touch ? 14 : 10))
+        ) {
           this.openCover(index);
         } else if (this.dragLift && this.openSlug !== this.dragLift) {
           this.lift[this.dragLift] = 0;
@@ -332,7 +347,7 @@
           const progress = this.lift[this.openSlug] || 0;
           const posed = mixQuad(this.openQuadScreen(), this.openQuadScreen(), 1);
           node.img.style.display = "block";
-          node.img.style.zIndex = "28";
+          node.img.style.zIndex = "36";
           node.img.style.transform = matrix3dFromQuad(600, 600, posed.tl, posed.tr, posed.br, posed.bl);
         }
       }
