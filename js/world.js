@@ -55,6 +55,10 @@
     return window.matchMedia("(max-width: 820px), (max-aspect-ratio: 1/1)").matches;
   }
 
+  function arrivalSrc() {
+    return state.mobile && DATA.videos.arrivalMobile ? DATA.videos.arrivalMobile : DATA.videos.arrival;
+  }
+
   function plateFor(scene) {
     const pack = DATA.plates[scene] || DATA.plates.exterior;
     return state.mobile ? pack.mobile : pack.desktop;
@@ -209,7 +213,9 @@
     interactEl.innerHTML = "";
     collectionEl.hidden = true;
     inspectCanvas.hidden = true;
-    rackCanvas.hidden = true;
+    // Keep the rack visible until the next scene is actually on screen.
+    // Hiding it at navigation start left the empty proshop plate on screen
+    // for a beat before the cut back to the atrium.
     vaultLayer.hidden = true;
     document.body.dataset.inspect = "";
     document.body.dataset.rackMode = "";
@@ -367,8 +373,10 @@
     });
   }
 
-  async function renderProshop() {
-    rackCanvas.classList.add("is-entering");
+  async function prepareProshopRack() {
+    // Lay out and draw the garments before the room is revealed, so the rack
+    // is already on screen on the first proshop frame instead of popping in.
+    rackCanvas.classList.add("is-preparing");
     rackCanvas.hidden = false;
     if (!rack) {
       rack = new window.RackEngine(rackCanvas, inspectCanvas);
@@ -382,6 +390,21 @@
       inspectCanvas.addEventListener("pointerdown", fadeHint);
       await rack.mount(rackGeom, DATA.garments, mediaRect);
     }
+    rack.start();
+    if (typeof rack.draw === "function") rack.draw();
+  }
+
+  function revealProshopRack() {
+    rackCanvas.classList.remove("is-preparing");
+    rackCanvas.hidden = false;
+  }
+
+  async function renderProshop() {
+    rackCanvas.classList.add("is-entering");
+    if (rackCanvas.hidden || rackCanvas.classList.contains("is-preparing") || !rack) {
+      await prepareProshopRack();
+    }
+    revealProshopRack();
     rack.start();
     rack.emitMode();
     requestAnimationFrame(() => rackCanvas.classList.remove("is-entering"));
@@ -459,6 +482,11 @@
 
   function renderSceneChrome() {
     clearLayers();
+    if (state.scene !== "proshop") {
+      rackCanvas.hidden = true;
+      rackCanvas.classList.remove("is-preparing");
+      if (rack) rack.stop();
+    }
     setChrome();
     if (state.scene === "exterior") renderExterior();
     if (state.scene === "atrium") renderAtrium();
@@ -471,6 +499,7 @@
     const options = opts || {};
     state.scene = scene;
     document.body.dataset.scene = scene;
+    const hardCut = Boolean(options.hardCut);
     if (!options.silentHistory) writeHistory(scene, Boolean(options.replace));
     const plate = plateFor(scene);
     if (scene === "board" && state.mobile) {
@@ -480,14 +509,14 @@
     }
     if (scene === "board") {
       try {
-        await engine.startIdle(boardIdleSrc(), plate);
+        await engine.startIdle(boardIdleSrc(), plate, { hardCut });
       } catch (err) {
-        await engine.showPlateScene(plate);
+        await engine.showPlateScene(plate, { hardCut });
       }
     } else if (!state.mobile && scene === "atrium") {
-      await engine.startIdle(DATA.videos.idleAtrium, plate);
+      await engine.startIdle(DATA.videos.idleAtrium, plate, { hardCut });
     } else {
-      await engine.showPlateScene(plate);
+      await engine.showPlateScene(plate, { hardCut });
     }
     await renderSceneChrome();
     lockStageScroll();
@@ -506,10 +535,13 @@
     showCaption(null);
     setHint("");
     try {
-      await engine.playCutscene(DATA.videos.arrival, plateFor("atrium"), {
-        dissolveMs: state.mobile ? 0 : 380
+      await engine.playCutscene(arrivalSrc(), plateFor("atrium"), {
+        dissolveMs: state.mobile ? 0 : 380,
+        matchedCut: state.mobile,
+        portraitPan: state.mobile
       });
       if (token !== navToken) return;
+      if (state.mobile) document.body.dataset.scene = "atrium";
       document.body.dataset.cutscene = "";
       await settleScene("atrium", opts);
     } catch (err) {
@@ -531,16 +563,24 @@
       if (state.scene === "exterior") {
         document.body.dataset.cutscene = "arrival";
         showCaption(null);
-        await engine.playCutscene(DATA.videos.arrival, plateFor("atrium"), {
-          dissolveMs: state.mobile ? 0 : 380
+        await engine.playCutscene(arrivalSrc(), plateFor("atrium"), {
+          dissolveMs: state.mobile ? 0 : 380,
+          matchedCut: state.mobile,
+        portraitPan: state.mobile
         });
+        if (state.mobile) document.body.dataset.scene = "atrium";
         document.body.dataset.cutscene = "";
         if (token !== navToken) return;
         state.scene = "atrium";
       }
-      await engine.showPlateScene(plateFor(room));
+      // Enter clips contain baked double-exposures, and the board clip ends on an empty console
+      // before Mike appears. A matched hard cut lands on the settled room with no ghosting.
+      if (room === "proshop") await prepareProshopRack();
       if (token !== navToken) return;
-      await settleScene(room, opts);
+      await engine.showPlateScene(plateFor(room), { hardCut: true });
+      if (token !== navToken) return;
+      if (room === "proshop") revealProshopRack();
+      await settleScene(room, Object.assign({}, opts, { hardCut: true }));
     } catch (err) {
       if (token !== navToken) return;
       await settleScene(room, opts);
@@ -571,7 +611,7 @@
       state.transitioning = true;
       document.body.dataset.ready = "false";
       clearLayers();
-      await settleScene("atrium", options);
+      await settleScene("atrium", Object.assign({}, options, { hardCut: true }));
       if (token !== navToken) return;
       return;
     }
@@ -677,7 +717,7 @@
     Object.values(DATA.plates).forEach((pack) => {
       pushImg(state.mobile ? pack.mobile : pack.desktop);
     });
-    engine.preloadVideo(DATA.videos.arrival);
+    engine.preloadVideo(state.mobile && DATA.videos.arrivalMobile ? DATA.videos.arrivalMobile : DATA.videos.arrival);
     if (!state.mobile && DATA.videos.idleAtrium) engine.preloadVideo(DATA.videos.idleAtrium);
     if (boardIdleSrc()) engine.preloadVideo(boardIdleSrc());
     DATA.garments.forEach((item) => pushImg(item.image));

@@ -220,9 +220,11 @@
       await waitForPresentedFrame(video);
     }
 
-    async dissolveTo(video, gen, dissolveMs) {
+    async dissolveTo(video, gen, dissolveMs, matchedCut) {
       const ms = typeof dissolveMs === "number" ? dissolveMs : DISSOLVE_MS;
       const outgoing = this.live;
+      if (matchedCut) document.body.classList.add("is-matched-cut");
+      else document.body.classList.remove("is-matched-cut");
       if (ms < DISSOLVE_MS) video.classList.add("is-fast");
       video.classList.add("is-front");
       video.classList.add("is-on");
@@ -249,8 +251,9 @@
       const incoming = this.mode === "video" ? this.idle : this.live;
       await this.prepare(incoming, src, false);
       if (this.stale(gen)) return;
-      await this.dissolveTo(incoming, gen, options.dissolveMs);
+      await this.dissolveTo(incoming, gen, options.dissolveMs, options.matchedCut);
       if (this.stale(gen)) return;
+      const pan = options.portraitPan ? this.trackPortraitArrival(incoming) : null;
       await new Promise((resolve) => {
         const done = () => {
           incoming.removeEventListener("ended", done);
@@ -263,29 +266,59 @@
       });
       if (this.stale(gen)) return;
       incoming.pause();
+      if (pan) pan();
+      if (options.portraitPan) {
+        document.body.style.setProperty("--arrival-x", "50%");
+      }
+      if (options.matchedCut) requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove("is-matched-cut")));
       await this.freezeLiveFrame();
       this.busy = false;
     }
 
-    async showPlateScene(src) {
+    trackPortraitArrival(video) {
+      let stopped = false;
+      const tick = () => {
+        if (stopped) return;
+        const dur = video.duration || 6;
+        const t = Math.max(0, Math.min(1, (video.currentTime || 0) / dur));
+        const eased = t * t * (3 - 2 * t);
+        const x = 74 + (50 - 74) * eased;
+        document.body.style.setProperty("--arrival-x", x.toFixed(2) + "%");
+        requestAnimationFrame(tick);
+      };
+      document.body.style.setProperty("--arrival-x", "74%");
+      requestAnimationFrame(tick);
+      return () => {
+        stopped = true;
+        document.body.style.setProperty("--arrival-x", "50%");
+      };
+    }
+
+    async showPlateScene(src, opts) {
+      const options = opts || {};
       const gen = ++this.gen;
       this.loopToken += 1;
       await this.holdCurrentLook();
       if (this.stale(gen)) return;
+      if (options.hardCut) document.body.classList.add("is-matched-cut");
       await this.setPlate(src);
       if (this.stale(gen)) return;
       this.plate.classList.add("is-on");
       this.videos.forEach((video) => this.hideVideo(video));
-      await wait(DISSOLVE_MS);
+      if (!options.hardCut) await wait(DISSOLVE_MS);
       if (this.stale(gen)) return;
       this.hold.classList.remove("is-on");
       this.mode = "plate";
+      if (options.hardCut) requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove("is-matched-cut")));
     }
 
-    async startIdle(src, plateSrc) {
+    async startIdle(src, plateSrc, opts) {
+      const options = opts || {};
       const gen = ++this.gen;
       const token = ++this.loopToken;
       try {
+        if (options.hardCut) await this.holdCurrentLook();
+        if (this.stale(gen) || token !== this.loopToken) return;
         if (plateSrc) await this.setPlate(plateSrc);
         if (this.stale(gen) || token !== this.loopToken) return;
         this.plate.classList.add("is-on");
@@ -295,9 +328,13 @@
         await this.prepare(incoming, src, true);
         if (this.stale(gen) || token !== this.loopToken) return;
         incoming.playbackRate = 1;
-        await this.dissolveTo(incoming, gen);
+        await this.dissolveTo(incoming, gen, options.hardCut ? 0 : undefined, Boolean(options.hardCut));
         if (this.stale(gen) || token !== this.loopToken) return;
         this.plate.classList.add("is-on");
+        if (options.hardCut) {
+          this.hold.classList.remove("is-on");
+          requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove("is-matched-cut")));
+        }
       } catch (err) {
         if (this.stale(gen) || token !== this.loopToken) return;
         this.videos.forEach((video) => this.hideVideo(video));

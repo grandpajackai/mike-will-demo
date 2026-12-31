@@ -71,6 +71,10 @@ img {
 
 .hold {
   z-index: 4;
+  /* Cover must appear immediately. A 380ms fade-in lets the next plate
+     (already swapped underneath) show through, which flashed the atrium
+     at the start of the desktop arrival. */
+  transition: opacity 0ms linear, filter 420ms ease, transform 520ms ease, object-position 520ms ease;
 }
 
 .plate {
@@ -109,8 +113,16 @@ img {
   transition: opacity 260ms ease, filter 420ms ease;
 }
 
-.rack-canvas.is-entering {
+.rack-canvas.is-preparing {
+  display: block !important;
+  visibility: hidden;
   opacity: 0;
+  pointer-events: none;
+  transition: none;
+}
+.rack-canvas.is-entering {
+  opacity: 1;
+  transition: none;
 }
 
 .inspect-canvas {
@@ -554,8 +566,16 @@ body[data-board-panning="true"] .reel {
 }
 
 body[data-viewport="mobile"][data-cutscene="arrival"] .reel,
-body[data-viewport="mobile"][data-cutscene="arrival"] .hold {
-  object-position: 50% 50%;
+body[data-viewport="mobile"][data-cutscene="arrival"] .hold,
+body[data-viewport="mobile"][data-cutscene="arrival"] .plate {
+  object-position: var(--arrival-x, 74%) 50%;
+  transition: opacity 0ms linear, filter 420ms ease, transform 520ms ease, object-position 0ms linear;
+}
+
+body.is-matched-cut .reel,
+body.is-matched-cut .hold,
+body.is-matched-cut .plate {
+  transition: opacity 0ms linear, filter 420ms ease, transform 520ms ease, object-position 0ms linear;
 }
 
 .reel.is-fast {
