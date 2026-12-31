@@ -12,6 +12,11 @@
     return a + (b - a) * t;
   }
 
+  function smooth(t) {
+    t = clamp(t, 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+
   function compile(gl, type, src) {
     const sh = gl.createShader(type);
     gl.shaderSource(sh, src);
@@ -113,6 +118,8 @@
       this.last = 0;
       this.raf = 0;
       this.pointer = null;
+      this.time = 0;
+      this.hovered = -1;
       this.onCaption = null;
       this.onReturn = null;
       this.onMode = null;
@@ -127,6 +134,7 @@
       this.order = this.garments.map((_, i) => i);
       if (!this.gl || !this.igl) {
         this.fallback2d = true;
+        await Promise.all(this.garments.map((g) => this.loadImageOnly(g)));
         this.ready = true;
         return;
       }
@@ -163,6 +171,12 @@
         vx: 0,
         yaw: REST_YAW,
         lift: 0,
+        phase: index * 1.73,
+        swing: 0,
+        swingVel: 0,
+        hover: 0,
+        sep: 0,
+        prevX: slot.x,
         nodes,
         tex: null,
         itex: null,
@@ -171,11 +185,39 @@
       };
     }
 
+    loadImageOnly(g) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          g.image = img;
+          const c = document.createElement("canvas");
+          c.width = 152;
+          c.height = 200;
+          const actx = c.getContext("2d", { willReadFrequently: true });
+          actx.drawImage(img, 0, 0, c.width, c.height);
+          g.alphaData = actx.getImageData(0, 0, c.width, c.height).data;
+          g.alphaW = c.width;
+          g.alphaH = c.height;
+          resolve();
+        };
+        img.onerror = () => resolve();
+        img.src = g.item.image;
+      });
+    }
+
     loadTexture(g) {
       return new Promise((resolve, reject) => {
         const img = new Image();
         img.onload = () => {
           g.image = img;
+          const c = document.createElement("canvas");
+          c.width = 152;
+          c.height = 200;
+          const actx = c.getContext("2d", { willReadFrequently: true });
+          actx.drawImage(img, 0, 0, c.width, c.height);
+          g.alphaData = actx.getImageData(0, 0, c.width, c.height).data;
+          g.alphaW = c.width;
+          g.alphaH = c.height;
           g.tex = this.makeTex(this.gl, img);
           g.itex = this.makeTex(this.igl, img);
           resolve();
@@ -248,109 +290,177 @@
       return this.garments.find((g) => g.hook === hook);
     }
 
-    step() {
+    railYAt(x) {
       const slots = this.geom.slots;
-      this.garments.forEach((g) => {
-        const home = this.hookPoint(g.hook);
-        let target = home.x;
-        if (this.mode === "slide" && g.index === this.slideIndex && this.pointer) {
-          target = this.pointer.plateX;
-        }
-        if (this.mode === "slide" && g.index !== this.slideIndex) {
-          const dragged = this.garments[this.slideIndex];
-          const gap = 18;
-          if (Math.abs(g.x - dragged.x) < gap) {
-            target += (g.x < dragged.x ? -1 : 1) * (gap - Math.abs(g.x - dragged.x)) * 1.35;
-          }
-        }
-        if (this.mode === "seat" && this.openingHook >= 0) {
-          const hookX = this.hookPoint(this.openingHook).x;
-          if (g.hook !== this.openingHook && Math.abs(g.x - hookX) < 28) {
-            target += (g.x < hookX ? -1 : 1) * 16;
-          }
-        }
-        const spring = this.mode === "slide" && g.index === this.slideIndex ? 0.28 : 0.16;
-        g.vx += (target - g.x) * spring;
-        g.vx *= 0.72;
-        g.x += g.vx;
-        const liftTarget = this.mode === "slide" && g.index === this.slideIndex ? 18 : this.mode === "seat" && g.index === this.slideIndex ? 10 : 0;
-        g.lift += (liftTarget - g.lift) * 0.22;
-        this.solveCloth(g, home);
-      });
-      for (let i = 0; i < this.garments.length; i += 1) {
-        for (let j = i + 1; j < this.garments.length; j += 1) {
-          const a = this.garments[i];
-          const b = this.garments[j];
-          const dx = b.x - a.x;
-          const min = 16;
-          if (Math.abs(dx) < min) {
-            const push = (min - Math.abs(dx)) * 0.18 * (dx < 0 ? -1 : 1);
-            a.x -= push;
-            b.x += push;
-          }
+      if (x <= slots[0].x) return slots[0].hookY;
+      for (let i = 0; i < slots.length - 1; i += 1) {
+        if (x <= slots[i + 1].x) {
+          const t = (x - slots[i].x) / (slots[i + 1].x - slots[i].x);
+          return lerp(slots[i].hookY, slots[i + 1].hookY, t);
         }
       }
-      if (this.mode === "inspect") {
+      return slots[slots.length - 1].hookY;
+    }
+
+    step(dt) {
+      const slots = this.geom.slots;
+      const n = slots.length;
+      const h = dt || STEP;
+      this.time += h;
+      const sliding = this.mode === "slide" ? this.slideIndex : -1;
+      const inspecting = this.mode === "inspect" ? this.inspectIndex : -1;
+      this.garments.forEach((g) => {
+        const home = this.hookPoint(g.hook);
+        const target = home.x;
+        if (sliding === g.index && this.pointer) {
+          const next = clamp(this.pointer.plateX, slots[0].x - 6, slots[n - 1].x + 6);
+          g.vx = g.vx * 0.6 + ((next - g.x) / h) * 0.4;
+          g.x = next;
+        } else {
+          // Slot spring (Benny: stiffness 65, damping 15.5 per second).
+          g.vx += ((target - g.x) * 65 - g.vx * 15.5) * h;
+          g.x += g.vx * h;
+          if (Math.abs(target - g.x) < 0.01 && Math.abs(g.vx) < 0.05) {
+            g.x = target;
+            g.vx = 0;
+          }
+        }
+        // Neighbours part to open the insertion point while a garment is carried.
+        let neighbor = 0;
+        if (sliding >= 0 && sliding !== g.index) {
+          const dragged = this.garments[sliding];
+          const delta = home.x - dragged.x;
+          const reach = 64;
+          if (Math.abs(delta) < reach) {
+            neighbor = (delta < 0 ? -1 : 1) * (1 - Math.abs(delta) / reach) * 22;
+          }
+        }
+        if (this.mode === "seat" && this.openingHook >= 0 && g.hook !== this.openingHook) {
+          const hookX = this.hookPoint(this.openingHook).x;
+          if (Math.abs(g.x - hookX) < 40) neighbor += (g.x < hookX ? -1 : 1) * 10;
+        }
+        g.sep += (neighbor - g.sep) * Math.min(1, h * 7);
+
+        const hover = this.hovered === g.index && inspecting < 0 && sliding < 0 ? 1 : 0;
+        g.hover += (hover - g.hover) * Math.min(1, h * 9);
+        let yawTarget = sliding === g.index ? -0.30 : REST_YAW;
+        if (inspecting !== g.index) yawTarget = lerp(yawTarget, -0.32, g.hover);
+        g.yaw += (yawTarget - g.yaw) * Math.min(1, h * 8);
+
+        const liftTarget = sliding === g.index ? 1 : this.mode === "seat" && g.index === this.slideIndex ? 0.55 : 0;
+        g.lift += (liftTarget - g.lift) * Math.min(1, h * 12);
+
+        // Pendulum swing driven by movement along the rail.
+        const dxStep = g.x + g.sep - g.prevX;
+        g.prevX = g.x + g.sep;
+        g.swingVel += clamp(-dxStep * 0.09, -0.6, 0.6);
+        g.swingVel += (-g.swing * 32 - g.swingVel * 5.2) * h;
+        g.swing = clamp(g.swing + g.swingVel * h, -0.10, 0.10);
+
+        this.solveCloth(g);
+      });
+      if (inspecting >= 0) {
         this.inspectPull += (1 - this.inspectPull) * 0.18;
       } else {
         this.inspectPull += (0 - this.inspectPull) * 0.2;
       }
     }
 
-    solveCloth(g, home) {
-      const h = home.h;
-      const w = h * 0.72;
-      const speed = g.vx;
+    solveCloth(g) {
+      // Benny cloth: the hook and wooden shoulders stay rigid, only the fabric
+      // below sways, with a slow ambient drift plus the pendulum swing.
       g.nodes.forEach((n) => {
-        const restX = (n.u - 0.5) * w;
-        const restY = n.v * h;
-        const sleeve = Math.exp(-Math.pow((n.u - 0.5) / 0.28, 2) * 0.15) * Math.max(0, Math.abs(n.u - 0.5) - 0.22);
-        const lag = sleeve * speed * 1.8;
-        const stretch = n.v * speed * 0.12;
-        const tx = restX + lag + stretch;
-        const ty = restY + Math.abs(speed) * n.v * 0.04;
-        if (n.pin) {
-          n.x = 0;
-          n.y = 0;
-          n.px = 0;
-          n.py = 0;
-          return;
-        }
-        const vx = (n.x - n.px) * 0.86;
-        const vy = (n.y - n.py) * 0.86;
-        n.px = n.x;
-        n.py = n.y;
-        n.x += vx + (tx - n.x) * 0.28;
-        n.y += vy + (ty - n.y) * 0.28 + 0.04;
+        const f = smooth((n.v - 0.17) / 0.83);
+        const sleeve = n.u < 0.18 || n.u > 0.82 ? 1.15 : 1;
+        const ambient = Math.sin(this.time * 1.25 + g.phase - n.v * 1.8) * 0.0045
+          + Math.sin(this.time * 0.73 + g.phase * 1.3 + n.u * 3) * 0.0025;
+        const ox = f * f * (g.swing * sleeve + ambient);
+        n.x = n.u - 0.5 + ox;
+        n.y = n.v - Math.abs(ox) * 0.025 * f;
       });
     }
 
-    meshFor(g, inspect) {
+    layoutFor(g, inspect) {
       const home = this.hookPoint(g.hook);
       const viewW = this.inspectCanvas.clientWidth || this.canvas.clientWidth || window.innerWidth;
       const viewH = this.inspectCanvas.clientHeight || this.canvas.clientHeight || window.innerHeight;
       const isNarrow = viewW < 760 || viewW < viewH;
-      const origin = inspect
-        ? (isNarrow ? this.screenToPlate(viewW * 0.5, viewH * 0.15) : { x: this.geom.width * 0.5, y: this.geom.height * 0.18 })
-        : { x: g.x, y: home.y - g.lift };
-      const yaw = inspect ? this.inspectYaw : REST_YAW;
-      const scale = inspect ? (isNarrow ? 0.94 : 1.18) : 1;
-      const cy = inspect ? Math.cos(yaw) : 0.52;
+      const gh = home.h;
+      const gw = home.h * 0.72;
+      const gx = g.x + (g.sep || 0);
+      let origin = { x: gx, y: this.railYAt(gx) - g.lift * 18 };
+      let yaw = g.yaw;
+      let scale = 1;
+      if (inspect) {
+        origin = isNarrow ? this.screenToPlate(viewW * 0.5, viewH * 0.15) : this.screenToPlate(viewW * 0.5, viewH * 0.1);
+        yaw = this.inspectYaw;
+        // Large hero, sized in screen pixels so every viewport matches Benny's inspect.
+          const m = this.mediaFn();
+          const pxPerPlate = m.height / this.geom.height;
+          const targetH = isNarrow ? viewH * 0.58 : viewH * 0.8;
+        scale = targetH / (gh * pxPerPlate);
+      }
+      return { origin, yaw, scale, gh, gw };
+    }
+
+    meshFor(g, inspect) {
+      const lay = this.layoutFor(g, inspect);
+      const yaw = lay.yaw;
+      // Rest keeps the Pass 9 side-on packing (0.52); turning toward the camera widens it.
+      const cy = inspect ? Math.cos(yaw) : 0.52 * Math.cos(yaw) / Math.cos(REST_YAW);
       const sy = Math.sin(yaw);
+      const swing = inspect ? 0 : g.swing * 0.22;
+      const cs = Math.cos(swing);
+      const ss = Math.sin(swing);
       const positions = [];
-      const idx = (r, c) => r * COLS + c;
       for (let r = 0; r < ROWS; r += 1) {
         for (let c = 0; c < COLS; c += 1) {
-          const n = g.nodes[idx(r, c)];
-          const lx = n.x * scale;
-          const ly = n.y * scale;
-          const x = origin.x + lx * cy;
-          const y = origin.y + ly + lx * sy * 0.18;
-          const shade = inspect ? 1.05 : 0.92 + (1 - g.hook / 7) * 0.1;
-          positions.push({ x, y, u: n.u, v: n.v, shade, z: lx * sy });
+          const n = g.nodes[r * COLS + c];
+          const lx = n.x * lay.gw * lay.scale;
+          const ly = n.y * lay.gh * lay.scale;
+          const x = lx * cy;
+          const y = ly + lx * sy * 0.18;
+          const rx = x * cs + y * ss;
+          const ry = y * cs - x * ss;
+          const carried = this.slideIndex === g.index && this.mode === "slide" ? 0.08 : 0;
+          const shade = inspect ? 1.05 : 0.92 + (1 - g.hook / 7) * 0.1 + carried + g.hover * 0.06;
+          positions.push({ x: lay.origin.x + rx, y: lay.origin.y + ry, u: n.u, v: n.v, shade, z: lx * sy });
         }
       }
       return positions;
+    }
+
+    hitInspected(clientX, clientY) {
+      const g = this.garments[this.inspectIndex];
+      if (!g || !g.alphaData) return true;
+      const p = this.screenToPlate(clientX, clientY);
+      const lay = this.layoutFor(g, true);
+      const cy = Math.max(0.25, Math.cos(this.inspectYaw));
+      const u = (p.x - lay.origin.x) / (lay.gw * lay.scale * cy) + 0.5;
+      const v = (p.y - lay.origin.y) / (lay.gh * lay.scale);
+      if (v < 0.0 && v > -0.05 && Math.abs(u - 0.5) < 0.1) return true;
+      if (u < 0 || u > 1 || v < 0 || v > 1) return false;
+      const ax = Math.min(g.alphaW - 1, Math.floor(u * g.alphaW));
+      const ay = Math.min(g.alphaH - 1, Math.floor(v * g.alphaH));
+      return g.alphaData[(ay * g.alphaW + ax) * 4 + 3] > 100;
+    }
+
+    hitGarment(clientX, clientY) {
+      const p = this.screenToPlate(clientX, clientY);
+      const order = this.garments.slice().sort((a, b) => a.hook - b.hook);
+      for (const g of order) {
+        if (!g.alphaData) continue;
+        const lay = this.layoutFor(g, false);
+        const cy = Math.max(0.25, 0.52 * Math.cos(lay.yaw) / Math.cos(REST_YAW));
+        const u = (p.x - lay.origin.x) / (lay.gw * cy) + 0.5;
+        const v = (p.y - lay.origin.y + (u - 0.5) * lay.gw * Math.sin(lay.yaw) * 0.16) / lay.gh;
+        if (Math.hypot(p.x - lay.origin.x, p.y - lay.origin.y) < 14) return g.index;
+        if (u < 0 || u > 1 || v < 0 || v > 1) continue;
+        const ax = Math.min(g.alphaW - 1, Math.floor(u * g.alphaW));
+        const ay = Math.min(g.alphaH - 1, Math.floor(v * g.alphaH));
+        if (g.alphaData[(ay * g.alphaW + ax) * 4 + 3] > 100) return g.index;
+      }
+      return -1;
     }
 
     hitGarment(clientX, clientY) {
@@ -393,22 +503,36 @@
       el.addEventListener("pointermove", (event) => this.onMove(event));
       el.addEventListener("pointerup", (event) => this.onUp(event));
       el.addEventListener("pointercancel", (event) => this.onUp(event));
+      el.addEventListener("pointerleave", () => {
+        this.hovered = -1;
+      });
       this.inspectCanvas.addEventListener("pointerdown", (event) => this.onDown(event));
       this.inspectCanvas.addEventListener("pointermove", (event) => this.onMove(event));
       this.inspectCanvas.addEventListener("pointerup", (event) => this.onUp(event));
+      this.inspectCanvas.addEventListener("pointercancel", (event) => this.onUp(event));
     }
 
     onDown(event) {
       if (!this.ready) return;
-      const index = this.mode === "inspect" ? this.inspectIndex : this.hitGarment(event.clientX, event.clientY);
+      let hit = this.hitGarment(event.clientX, event.clientY);
+      let index = hit;
+      let decided = null;
+      if (this.mode === "inspect") {
+        // Grabbing the inspected garment twists it; pressing empty space returns it.
+        index = this.inspectIndex;
+        decided = this.hitInspected(event.clientX, event.clientY) ? "twist" : "empty";
+      }
+      const plate = this.screenToPlate(event.clientX, event.clientY);
       this.pointer = {
         id: event.pointerId,
         x: event.clientX,
         y: event.clientY,
-        plateX: this.screenToPlate(event.clientX, event.clientY).x,
-        plateY: this.screenToPlate(event.clientX, event.clientY).y,
+        lx: event.clientX,
+        plateX: plate.x,
+        plateY: plate.y,
+        grabOffset: index >= 0 ? this.garments[index].x - plate.x : 0,
         index,
-        decided: this.mode === "inspect" ? "inspect" : null,
+        decided,
         touch: event.pointerType !== "mouse",
         moved: 0
       };
@@ -420,25 +544,44 @@
     }
 
     onMove(event) {
-      if (!this.pointer || event.pointerId !== this.pointer.id) return;
+      if (!this.pointer || event.pointerId !== this.pointer.id) {
+        if (!this.pointer && event.pointerType !== "touch" && this.mode !== "inspect") {
+          const hi = this.hitGarment(event.clientX, event.clientY);
+          if (hi !== this.hovered) {
+            this.hovered = hi;
+            if (hi >= 0) this.garments[hi].swingVel += 0.055;
+          }
+          this.canvas.style.cursor = hi >= 0 ? "grab" : "";
+        }
+        return;
+      }
       const dx = event.clientX - this.pointer.x;
       const dy = event.clientY - this.pointer.y;
       this.pointer.moved = Math.hypot(dx, dy);
-      this.pointer.plateX = this.screenToPlate(event.clientX, event.clientY).x;
-      this.pointer.plateY = this.screenToPlate(event.clientX, event.clientY).y;
+      const plate = this.screenToPlate(event.clientX, event.clientY);
+      this.pointer.plateY = plate.y;
       if (this.mode === "inspect") {
-        this.inspectYaw = clamp(dx / 180, -0.64, 0.64);
-        if (dy < -28) this.pointer.returning = true;
+        if (this.pointer.decided === "twist") {
+          this.inspectYaw = clamp(this.inspectYaw + (event.clientX - this.pointer.lx) * 0.0045, -0.64, 0.64);
+          if (dy < -28) this.pointer.returning = true;
+        }
+        this.pointer.lx = event.clientX;
+        this.pointer.plateX = plate.x;
         return;
       }
+      this.pointer.plateX = plate.x + this.pointer.grabOffset;
       if (this.pointer.index < 0) return;
       if (!this.pointer.decided) {
         if (Math.abs(dx) >= 15 && Math.abs(dx) > Math.abs(dy) * 1.2) this.pointer.decided = "slide";
-        else if (dy >= 16 || -dy >= 16) this.pointer.decided = "pull";
+        else if (Math.abs(dy) >= 16 && Math.abs(dy) > Math.abs(dx)) this.pointer.decided = "pull";
       }
       if (this.pointer.decided === "slide") {
-        this.mode = "slide";
-        this.slideIndex = this.pointer.index;
+        if (this.mode !== "slide") {
+          this.mode = "slide";
+          this.slideIndex = this.pointer.index;
+          this.hovered = -1;
+          this.canvas.style.cursor = "grabbing";
+        }
         this.targetHook = this.nearestHook(this.pointer.plateX);
         this.showMarker(this.targetHook);
         this.emitMode();
@@ -448,22 +591,35 @@
     onUp(event) {
       if (!this.pointer || event.pointerId !== this.pointer.id) return;
       const tapLimit = this.pointer.touch ? 12 : 7;
-      const dx = event.clientX - this.pointer.x;
       const dy = event.clientY - this.pointer.y;
+      const plate = this.screenToPlate(event.clientX, event.clientY);
       if (this.mode === "inspect") {
-        if (this.pointer.returning || dy < -36) this.returnInspect(this.nearestHook(this.pointer.plateX));
-        else this.inspectYaw = 0;
+        if (this.pointer.decided === "empty") {
+          if (this.pointer.moved < tapLimit) this.returnInspect(-1);
+        } else {
+          const g = this.garments[this.inspectIndex];
+          const railY = g ? this.hookPoint(g.hook).y : 0;
+          // Benny: release up near the rail puts the garment back on a hook.
+          if ((this.pointer.returning || dy < -20) && plate.y < railY + 36 && dy < -20) {
+            this.returnInspect(this.nearestHook(plate.x));
+          } else if (dy < -36) {
+            this.returnInspect(-1);
+          } else {
+            this.inspectYaw = 0;
+          }
+        }
         this.pointer = null;
         return;
       }
       if (this.pointer.index >= 0 && this.pointer.moved < tapLimit) {
         this.beginInspect(this.pointer.index);
-      } else if (this.pointer.decided === "pull" || dy >= 18) {
+      } else if (this.pointer.index >= 0 && this.pointer.decided === "pull") {
         this.beginInspect(this.pointer.index);
       } else if (this.pointer.decided === "slide") {
         this.seatSlide(this.targetHook);
       }
       this.hideMarker();
+      this.canvas.style.cursor = "";
       this.pointer = null;
     }
 
@@ -483,7 +639,8 @@
 
     returnInspect(hook) {
       const g = this.garments[this.inspectIndex];
-      if (g && hook >= 0 && hook !== g.hook) this.swapHooks(g.hook, hook);
+      if (g && hook >= 0 && hook !== g.hook) this.moveToHook(g, hook);
+      if (g) g.swingVel += 0.12;
       this.mode = "idle";
       this.inspectIndex = -1;
       this.inspectYaw = 0;
@@ -510,9 +667,13 @@
     }
 
     moveToHook(garment, hook) {
-      const other = this.garmentByHook(hook);
-      if (other) other.hook = garment.hook;
-      garment.hook = hook;
+      // Insert the garment at the target hook and shift the others along,
+      // keeping every hook occupied (Benny endSlide / placeOnHook ordering).
+      const order = this.garments.filter((g) => g !== garment).sort((a, b) => a.hook - b.hook);
+      order.splice(clamp(hook, 0, order.length), 0, garment);
+      order.forEach((g, i) => {
+        g.hook = i;
+      });
       this.order = this.garments.slice().sort((a, b) => b.hook - a.hook).map((g) => g.index);
     }
 
@@ -564,7 +725,11 @@
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       const view = [this.canvas.clientWidth, this.canvas.clientHeight];
-      const sorted = this.garments.slice().sort((a, b) => b.hook - a.hook);
+      const sorted = this.garments.slice().sort((a, b) => {
+        if (this.mode === "slide" && a.index === this.slideIndex) return 1;
+        if (this.mode === "slide" && b.index === this.slideIndex) return -1;
+        return b.hook - a.hook;
+      });
       sorted.forEach((g) => {
         if (this.mode === "inspect" && g.index === this.inspectIndex) return;
         this.drawShadow(gl, g, view);
@@ -641,8 +806,35 @@
     }
 
     drawFallback() {
+      // No WebGL2: still draw the photographed garments on the rail in 2D so
+      // the rack is never empty.
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
       const ctx = this.canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+      const sorted = this.garments.slice().sort((a, b) => b.hook - a.hook);
+      sorted.forEach((g) => {
+        if (!g.image || (this.mode === "inspect" && g.index === this.inspectIndex)) return;
+        const lay = this.layoutFor(g, false);
+        const cy = 0.52 * Math.cos(lay.yaw) / Math.cos(REST_YAW);
+        const a = this.plateToScreen(lay.origin.x - (lay.gw * cy) / 2, lay.origin.y);
+        const b = this.plateToScreen(lay.origin.x + (lay.gw * cy) / 2, lay.origin.y + lay.gh);
+        ctx.drawImage(g.image, a.x, a.y, b.x - a.x, b.y - a.y);
+      });
+      const ictx = this.inspectCanvas.getContext("2d");
+      if (!ictx) return;
+      ictx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ictx.clearRect(0, 0, this.inspectCanvas.width, this.inspectCanvas.height);
+      if (this.mode === "inspect" && this.inspectIndex >= 0) {
+        const g = this.garments[this.inspectIndex];
+        if (!g.image) return;
+        const lay = this.layoutFor(g, true);
+        const cy = Math.cos(lay.yaw);
+        const a = this.plateToScreen(lay.origin.x - (lay.gw * lay.scale * cy) / 2, lay.origin.y);
+        const b = this.plateToScreen(lay.origin.x + (lay.gw * lay.scale * cy) / 2, lay.origin.y + lay.gh * lay.scale);
+        ictx.drawImage(g.image, a.x, a.y, b.x - a.x, b.y - a.y);
+      }
     }
   }
 

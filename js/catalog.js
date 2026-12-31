@@ -24,16 +24,16 @@ window.EARDRUMMERS = {
     }
   },
   plates: {
-    exterior: { desktop: "assets/images/exterior-874-desktop.png", mobile: "assets/images/exterior-874-mobile.png" },
-    exteriorOpen: { desktop: "assets/images/exterior-874-open-desktop.png", mobile: "assets/images/exterior-874-open-mobile.png" },
+    exterior: { desktop: "assets/images/exterior-874-desktop.png?v=pass10", mobile: "assets/images/exterior-874-mobile.png?v=pass10" },
+    exteriorOpen: { desktop: "assets/images/exterior-874-open-desktop.png?v=pass10", mobile: "assets/images/exterior-874-open-mobile.png?v=pass10" },
     atrium: { desktop: "assets/images/atrium-hub-desktop.png", mobile: "assets/images/atrium-hub-mobile.png" },
     board: { desktop: "assets/board-mike-desktop.jpg", mobile: "assets/board-mike-mobile.jpg" },
     vault: { desktop: "assets/vault-archive-room.jpg", mobile: "assets/vault-archive-room.jpg" },
     proshop: { desktop: "assets/proshop-rack-room.jpg", mobile: "assets/proshop-rack-room.jpg" }
   },
   videos: {
-    arrival: "assets/video/arrival-walkin-desktop.mp4",
-    arrivalMobile: "assets/video/arrival-walkin-mobile.mp4",
+    arrival: "assets/video/arrival-walkin-desktop.mp4?v=pass10",
+    arrivalMobile: "assets/video/arrival-walkin-mobile.mp4?v=pass10",
     idleAtrium: "assets/video/atrium-idle-desktop.mp4",
     idleBoard: "assets/video/board-idle-desktop.mp4",
     idleBoardMobile: "assets/video/board-idle-mobile.mp4",

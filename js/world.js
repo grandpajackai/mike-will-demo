@@ -369,7 +369,10 @@
       eyebrow: item.house + " · " + item.color,
       title: item.title,
       secondary: (item.price ? item.price + ". " : "") + item.story,
-      links: [{ label: "View at the shop", href: item.href }]
+      links: [
+        { label: "Shop", href: item.href },
+        { label: "Return to rack", action: () => { if (rack && rack.mode === "inspect") rack.returnInspect(-1); } }
+      ]
     });
   }
 
