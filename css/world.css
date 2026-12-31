@@ -582,3 +582,14 @@ body.is-matched-cut .plate {
 .reel.is-fast {
   transition: opacity 140ms ease, filter 420ms ease, transform 520ms ease, object-position 520ms ease;
 }
+
+/* Pass 11: inspected garments stay clear of the lower-left editorial caption. */
+@media (min-width: 760px) and (min-aspect-ratio: 1001/1000) {
+  body[data-inspect="garment"] .caption {
+    max-width: min(31vw, 450px);
+  }
+
+  body[data-inspect="garment"] .caption-title {
+    text-wrap: balance;
+  }
+}

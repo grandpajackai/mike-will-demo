@@ -380,6 +380,131 @@
       });
     }
 
+    inspectSilhouette(g) {
+      if (g.inspectShape) return g.inspectShape;
+      const raw = [];
+      if (g.alphaData) {
+        const W = g.alphaW;
+        const H = g.alphaH;
+        for (let y0 = 0; y0 < H; y0 += 4) {
+          let l = W, r = -1, t = H, b = -1;
+          for (let y = y0; y < Math.min(H, y0 + 4); y += 1) {
+            for (let x = 0; x < W; x += 1) {
+              if (g.alphaData[(y * W + x) * 4 + 3] > 0) {
+                l = Math.min(l, x);
+                r = Math.max(r, x);
+                t = Math.min(t, y);
+                b = Math.max(b, y);
+              }
+            }
+          }
+          if (r >= 0) {
+            raw.push({
+              l: Math.max(0, (l - 1) / W),
+              r: Math.min(1, (r + 2) / W),
+              t: Math.max(0, (t - 1) / H),
+              b: Math.min(1, (b + 2) / H)
+            });
+          }
+        }
+      }
+      if (!raw.length) raw.push({ l: 0, r: 1, t: 0, b: 1 });
+      const strips = raw.map((s) => {
+        const box = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
+        // Reserve room for the full inspect twist so turning a garment never
+        // moves it over the caption or makes the layout jump.
+        for (let k = -4; k <= 4; k += 1) {
+          const yaw = 0.64 * k / 4;
+          for (const u of [s.l - 0.008, s.r + 0.008]) {
+            for (const v of [s.t, s.b]) {
+              const lx = (u - 0.5) * 0.72;
+              const x = lx * Math.cos(yaw);
+              const y = v + lx * Math.sin(yaw) * 0.18;
+              box.left = Math.min(box.left, x);
+              box.right = Math.max(box.right, x);
+              box.top = Math.min(box.top, y);
+              box.bottom = Math.max(box.bottom, y);
+            }
+          }
+        }
+        return box;
+      });
+      const bounds = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
+      strips.forEach((s) => {
+        bounds.left = Math.min(bounds.left, s.left);
+        bounds.right = Math.max(bounds.right, s.right);
+        bounds.top = Math.min(bounds.top, s.top);
+        bounds.bottom = Math.max(bounds.bottom, s.bottom);
+      });
+      const result = { strips, bounds };
+      if (g.alphaData) g.inspectShape = result;
+      return result;
+    }
+
+    inspectCaptionBounds() {
+      const cap = document.getElementById("caption");
+      if (!cap || cap.hidden || document.body.dataset.inspect !== "garment") return null;
+      const c = this.inspectCanvas.getBoundingClientRect();
+      const box = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
+      const add = (r) => {
+        if (!r.width || !r.height) return;
+        box.left = Math.min(box.left, r.left - c.left);
+        box.right = Math.max(box.right, r.right - c.left);
+        box.top = Math.min(box.top, r.top - c.top);
+        box.bottom = Math.max(box.bottom, r.bottom - c.top);
+      };
+      add(cap.getBoundingClientRect());
+      cap.querySelectorAll(".caption-eyebrow, .caption-title, .caption-secondary, .caption-links, a, button").forEach((el) => add(el.getBoundingClientRect()));
+      return Number.isFinite(box.top) ? box : null;
+    }
+
+    inspectPosition(g, viewW, viewH, isNarrow) {
+      const { strips, bounds } = this.inspectSilhouette(g);
+      const cap = this.inspectCaptionBounds();
+      const gap = isNarrow ? clamp(viewH * 0.024, 12, 28) : clamp(viewW * 0.018, 12, 32);
+      const edge = Math.max(10, viewW * 0.025);
+      let height = isNarrow ? viewH * 0.58 : viewH * 0.8;
+      let top = isNarrow ? viewH * 0.15 : viewH * 0.085;
+      let center = viewW * 0.5;
+
+      const aboveCaption = (h, y, x) => {
+        if (cap) {
+          const limit = cap.top - gap;
+          if (y + bounds.bottom * h > limit) {
+            y = Math.max(Math.min(y, viewH * 0.07), limit - bounds.bottom * h);
+            if (y + bounds.bottom * h > limit) h = Math.max(1, (limit - y) / bounds.bottom);
+          }
+        }
+        h = Math.min(h, (viewW - edge * 2) / (bounds.right - bounds.left));
+        x = clamp(x, edge - bounds.left * h, viewW - edge - bounds.right * h);
+        return { height: h, top: y, center: x };
+      };
+
+      if (isNarrow) {
+        // Portrait, as in Benny's boutique: the garment hangs centered above the caption.
+        return aboveCaption(height, top, center);
+      }
+
+      // Landscape: keep a large, nearly centered hero and move it right only
+      // as far as needed to clear the lower-left editorial caption.
+      const base = height;
+      for (let i = 0; i <= 20; i += 1) {
+        const h = base * (1 - i * 0.02);
+        let x = Math.max(center, edge - bounds.left * h);
+        if (cap) {
+          for (const s of strips) {
+            if (top + s.bottom * h >= cap.top - gap && top + s.top * h <= cap.bottom + gap) {
+              x = Math.max(x, cap.right + gap - s.left * h);
+            }
+          }
+        }
+        const fitsX = x + bounds.right * h <= viewW - edge;
+        const fitsY = top + bounds.bottom * h <= viewH - 8;
+        if (fitsX && fitsY) return { height: h, top, center: x };
+      }
+      return aboveCaption(viewH * 0.58, top, center);
+    }
+
     layoutFor(g, inspect) {
       const home = this.hookPoint(g.hook);
       const viewW = this.inspectCanvas.clientWidth || this.canvas.clientWidth || window.innerWidth;
@@ -392,13 +517,13 @@
       let yaw = g.yaw;
       let scale = 1;
       if (inspect) {
-        origin = isNarrow ? this.screenToPlate(viewW * 0.5, viewH * 0.15) : this.screenToPlate(viewW * 0.5, viewH * 0.1);
         yaw = this.inspectYaw;
         // Large hero, sized in screen pixels so every viewport matches Benny's inspect.
-          const m = this.mediaFn();
-          const pxPerPlate = m.height / this.geom.height;
-          const targetH = isNarrow ? viewH * 0.58 : viewH * 0.8;
-        scale = targetH / (gh * pxPerPlate);
+        const m = this.mediaFn();
+        const pxPerPlate = m.height / this.geom.height;
+        const pos = this.inspectPosition(g, viewW, viewH, isNarrow);
+        origin = this.screenToPlate(pos.center, pos.top);
+        scale = pos.height / (gh * pxPerPlate);
       }
       return { origin, yaw, scale, gh, gw };
     }
