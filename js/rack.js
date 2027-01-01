@@ -72,6 +72,53 @@
     }
   `;
 
+  const INSPECT_FS = `#version 300 es
+    precision highp float;
+    in vec2 v_uv;
+    in float v_shade;
+    uniform sampler2D u_tex;
+    uniform float u_back;
+    uniform float u_alpha;
+    uniform vec3 u_cloth;
+    uniform vec2 u_tilt;
+    uniform float u_time;
+    out vec4 outColor;
+    void main() {
+      vec4 tex = texture(u_tex, v_uv);
+      if (tex.a < 0.04) discard;
+      vec3 color = mix(tex.rgb, u_cloth, u_back);
+
+      // Warm overhead pendant key light matching the Pro Shop tungsten lamp
+      vec2 keyPos = vec2(0.50 + u_tilt.x * 0.22, 0.08 + u_tilt.y * 0.10);
+      float distKey = length((v_uv - keyPos) * vec2(0.85, 1.18));
+      float keyLight = 0.82 + 0.34 * exp(-distKey * distKey * 1.9);
+
+      // Subtle cylindrical torso/sleeve volume & vertical cloth-drape normal shading
+      float cx = (v_uv.x - 0.5) * 2.0;
+      float drapeWave = sin(v_uv.x * 19.0 + u_tilt.x * 2.8 + u_time * 0.9) * 0.028 * smoothstep(0.18, 0.85, v_uv.y);
+      float cylNormal = sqrt(max(0.08, 1.0 - cx * cx * 0.52));
+      float lightDirX = clamp(cx * (0.18 + u_tilt.x * 0.55), -0.35, 0.35);
+
+      // Grazing warm rim highlight along shoulders and outer edges
+      float edgeDist = abs(cx);
+      float rim = pow(clamp((edgeDist - 0.48) / 0.52, 0.0, 1.0), 2.1) * (1.0 - v_uv.y * 0.45) * 0.22;
+
+      // Subtle anisotropic cotton/fleece specular sheen that glides with tilt
+      float specPos = 0.46 + u_tilt.x * 0.36;
+      float spec = exp(-pow((v_uv.x - specPos) * 3.8, 2.0)) * exp(-pow((v_uv.y - 0.30) * 2.9, 2.0)) * 0.11;
+
+      // Soft bottom hem ambient occlusion so garment reads grounded in 3D space
+      float hemAO = 1.0 - smoothstep(0.76, 1.0, v_uv.y) * 0.14;
+
+      vec3 warmKey = vec3(1.04, 0.98, 0.90);
+      vec3 rimTint = vec3(1.08, 0.94, 0.74);
+      vec3 lit = color * warmKey * (keyLight * (0.86 + 0.18 * cylNormal + drapeWave - lightDirX * 0.18)) * hemAO * v_shade;
+      lit += rimTint * rim * (0.35 + dot(color, vec3(0.33))) + vec3(1.0, 0.96, 0.90) * spec;
+
+      outColor = vec4(clamp(lit, 0.0, 1.0), tex.a * u_alpha);
+    }
+  `;
+
   const SHADOW_FS = `#version 300 es
     precision highp float;
     in vec2 v_uv;
@@ -112,6 +159,12 @@
       this.inspectIndex = -1;
       this.inspectYaw = 0;
       this.inspectPull = 0;
+      this.hoverYaw = 0;
+      this.hoverTiltX = 0;
+      this.hoverTiltY = 0;
+      this.targetHoverYaw = 0;
+      this.targetHoverTiltX = 0;
+      this.targetHoverTiltY = 0;
       this.slideIndex = -1;
       this.targetHook = -1;
       this.acc = 0;
@@ -140,7 +193,8 @@
       }
       this.prog = program(this.gl, VS, FS);
       this.shadowProg = program(this.gl, VS, SHADOW_FS);
-      this.iprog = program(this.igl, VS, FS);
+      this.iprog = program(this.igl, VS, INSPECT_FS);
+      this.ishadowProg = program(this.igl, VS, SHADOW_FS);
       await Promise.all(this.garments.map((g) => this.loadTexture(g)));
       this.ready = true;
     }
@@ -517,7 +571,8 @@
       let yaw = g.yaw;
       let scale = 1;
       if (inspect) {
-        yaw = this.inspectYaw;
+        const idleSway = Math.sin(this.time * 1.15) * 0.032;
+        yaw = this.inspectYaw + this.hoverYaw + idleSway;
         // Large hero, sized in screen pixels so every viewport matches Benny's inspect.
         const m = this.mediaFn();
         const pxPerPlate = m.height / this.geom.height;
@@ -534,7 +589,7 @@
       // Rest keeps the Pass 9 side-on packing (0.52); turning toward the camera widens it.
       const cy = inspect ? Math.cos(yaw) : 0.52 * Math.cos(yaw) / Math.cos(REST_YAW);
       const sy = Math.sin(yaw);
-      const swing = inspect ? 0 : g.swing * 0.22;
+      const swing = inspect ? (Math.sin(this.time * 0.85) * 0.012 + this.hoverTiltX * 0.018) : g.swing * 0.22;
       const cs = Math.cos(swing);
       const ss = Math.sin(swing);
       const positions = [];
@@ -543,8 +598,9 @@
           const n = g.nodes[r * COLS + c];
           const lx = n.x * lay.gw * lay.scale;
           const ly = n.y * lay.gh * lay.scale;
-          const x = lx * cy;
-          const y = ly + lx * sy * 0.18;
+          const drape = inspect ? Math.sin(this.time * 1.3 + n.u * 4.2 + n.v * 2.0) * 1.6 * n.v : 0;
+          const x = lx * cy + drape;
+          const y = ly + lx * sy * 0.18 + (inspect ? this.hoverTiltY * 4.0 * n.v : 0);
           const rx = x * cs + y * ss;
           const ry = y * cs - x * ss;
           const carried = this.slideIndex === g.index && this.mode === "slide" ? 0.08 : 0;
@@ -670,6 +726,15 @@
 
     onMove(event) {
       if (!this.pointer || event.pointerId !== this.pointer.id) {
+        if (!this.pointer && event.pointerType !== "touch" && this.mode === "inspect") {
+          const rect = this.inspectCanvas.getBoundingClientRect();
+          const nx = clamp(((event.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1, -1, 1);
+          const ny = clamp(((event.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1, -1, 1);
+          this.targetHoverYaw = nx * 0.16;
+          this.targetHoverTiltX = nx;
+          this.targetHoverTiltY = ny;
+          return;
+        }
         if (!this.pointer && event.pointerType !== "touch" && this.mode !== "inspect") {
           const hi = this.hitGarment(event.clientX, event.clientY);
           if (hi !== this.hovered) {
@@ -769,6 +834,9 @@
       this.mode = "idle";
       this.inspectIndex = -1;
       this.inspectYaw = 0;
+      this.targetHoverYaw = 0;
+      this.targetHoverTiltX = 0;
+      this.targetHoverTiltY = 0;
       document.body.dataset.inspect = "";
       document.body.dataset.rackMode = "idle";
       this.inspectCanvas.hidden = true;
@@ -858,15 +926,27 @@
       sorted.forEach((g) => {
         if (this.mode === "inspect" && g.index === this.inspectIndex) return;
         this.drawShadow(gl, g, view);
-        this.drawGarment(gl, this.prog, g, view, false, this.mode === "inspect" ? 0.72 : 1);
+        this.drawGarment(gl, this.prog, g, view, false, this.mode === "inspect" ? 0.52 : 1);
       });
       const igl = this.igl;
       igl.clearColor(0, 0, 0, 0);
       igl.clear(igl.COLOR_BUFFER_BIT);
+      this.hoverYaw = lerp(this.hoverYaw, this.mode === "inspect" ? this.targetHoverYaw : 0, 0.08);
+      this.hoverTiltX = lerp(this.hoverTiltX, this.mode === "inspect" ? this.targetHoverTiltX : 0, 0.08);
+      this.hoverTiltY = lerp(this.hoverTiltY, this.mode === "inspect" ? this.targetHoverTiltY : 0, 0.08);
       if (this.mode === "inspect" && this.inspectIndex >= 0) {
         igl.enable(igl.BLEND);
         igl.blendFunc(igl.SRC_ALPHA, igl.ONE_MINUS_SRC_ALPHA);
-        this.drawGarment(igl, this.iprog, this.garments[this.inspectIndex], [this.inspectCanvas.clientWidth, this.inspectCanvas.clientHeight], true, 1);
+        const iview = [this.inspectCanvas.clientWidth, this.inspectCanvas.clientHeight];
+        const ig = this.garments[this.inspectIndex];
+        const imesh = this.meshFor(ig, true);
+        // Soft multi-layer depth shadow behind inspected garment
+        const sx = 12 - this.hoverTiltX * 6;
+        const sy = 18 - this.hoverTiltY * 4;
+        this.uploadAndDraw(igl, this.ishadowProg, imesh, iview, ig.itex, { alpha: 0.14, back: 0, cloth: ig.cloth, ox: sx * 1.4, oy: sy * 1.4 });
+        this.uploadAndDraw(igl, this.ishadowProg, imesh, iview, ig.itex, { alpha: 0.22, back: 0, cloth: ig.cloth, ox: sx, oy: sy });
+        this.uploadAndDraw(igl, this.ishadowProg, imesh, iview, ig.itex, { alpha: 0.16, back: 0, cloth: ig.cloth, ox: sx * 0.5, oy: sy * 0.5 });
+        this.drawGarment(igl, this.iprog, ig, iview, true, 1);
       }
     }
 
@@ -923,6 +1003,10 @@
       if (backLoc) gl.uniform1f(backLoc, opt.back);
       const clothLoc = gl.getUniformLocation(prog, "u_cloth");
       if (clothLoc) gl.uniform3fv(clothLoc, opt.cloth);
+      const tiltLoc = gl.getUniformLocation(prog, "u_tilt");
+      if (tiltLoc) gl.uniform2f(tiltLoc, this.hoverTiltX + this.inspectYaw * 0.8, this.hoverTiltY);
+      const timeLoc = gl.getUniformLocation(prog, "u_time");
+      if (timeLoc) gl.uniform1f(timeLoc, this.time);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.uniform1i(gl.getUniformLocation(prog, "u_tex"), 0);
