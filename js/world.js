@@ -766,6 +766,10 @@
   });
 
   roomsDialog.addEventListener("click", (event) => {
+    if (event.target === roomsDialog || event.target.closest("#rooms-close")) {
+      roomsDialog.close();
+      return;
+    }
     const go = event.target.closest("[data-go]");
     if (!go) return;
     roomsDialog.close();

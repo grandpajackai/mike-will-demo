@@ -593,3 +593,53 @@ body.is-matched-cut .plate {
     text-wrap: balance;
   }
 }
+
+/* Pass 12 polish: centered luxury hairline room menu + Control Room A legibility feather */
+.rooms-dialog {
+  border: 1px solid rgba(221, 192, 145, 0.36);
+  background: rgba(18, 14, 12, 0.94);
+  color: var(--paper);
+  padding: 22px 24px 12px;
+  min-width: min(280px, 84vw);
+  max-width: 90vw;
+}
+
+.rooms-dialog::backdrop {
+  background: rgba(5, 3, 1, 0.76);
+  backdrop-filter: blur(4px);
+}
+
+.rooms-dialog[open] {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(280px, 84vw);
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  height: fit-content;
+}
+
+.rooms-dialog button,
+.rooms-dialog a {
+  border-bottom: 1px solid rgba(221, 192, 145, 0.18);
+  padding: 8px 0;
+}
+
+.rooms-dialog .rooms-close {
+  border-bottom: 0;
+  margin-top: 6px;
+  color: #ddc091;
+}
+
+body[data-scene="board"]:has(.caption:not([hidden]))::after {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 36%;
+  background: linear-gradient(to top, rgba(10, 8, 6, 0.80) 0%, rgba(10, 8, 6, 0.36) 55%, transparent 100%);
+  pointer-events: none;
+  z-index: 16;
+}
